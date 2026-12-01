@@ -1392,7 +1392,7 @@ function finSendQuote(array &$app): bool {
         . '<div class="highlight-box"><p><strong>Vehicle price:</strong> ' . formatRand($q['price']) . '</p><p><strong>Your deposit:</strong> ' . formatRand($q['deposit']) . '</p><p><strong>Amount financed:</strong> ' . formatRand($q['financed']) . '</p></div>'
         . '<h3 style="color:#005BA1;font-size:16px;">Your monthly options</h3><div class="highlight-box">' . $rows . '</div>'
         . ($review ? '' : finDepositGrantsHtml($app))
-        . finCompanyDetailsHtml()
+        . finCompanyDetailsTableHtml()
         . ($review ? '<p>Our finance team will call you within one business day to talk through your options.</p>'
                    : '<p><strong>Next:</strong> you choose the payment plan that suits you on your application page. Quote valid until ' . date('j F Y', strtotime($q['valid'])) . '.</p>');
     $ok = finMailClient($app, $review ? 'Your Finance Application — We Will Call You' : (!empty($q['counter']) ? 'Your Updated Finance Quote' : 'Your Finance Result & Quote'),

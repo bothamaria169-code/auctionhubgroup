@@ -2807,7 +2807,7 @@ switch ($action) {
 // ════════════════════════════════════════════════════════════
 
     case 'submit_refund_request': {
-        authRequired();
+        $currentUser = requireAuth();   // was authRequired(), which does not exist: every refund request failed
         $userId        = (int)$currentUser['sub'];
         $refType       = trim($_POST['reference_type'] ?? '');
         $refNumber     = trim($_POST['reference_number'] ?? '');
