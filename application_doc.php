@@ -162,7 +162,21 @@ header('X-Robots-Tag: noindex, nofollow');
       <tr><td class="k">No.</td><td class="v"><?= e($num) ?></td></tr>
       <tr><td class="k">Date</td><td class="v"><?= safeDate('d M Y', $date) ?></td></tr>
       <tr><td class="k">Reference</td><td class="v"><?= e(finRef($app)) ?></td></tr>
-      <?php if ($doc === 'quote'): echo finQuoteBodyHtml($app); ?>
+      <?php if ($doc === 'quote'): ?><tr><td class="k">Valid until</td><td class="v"><?= safeDate('d M Y', $q['valid']) ?></td></tr><?php endif; ?>
+      <?php if ($doc === 'invoice'): ?><tr><td class="k">Due</td><td class="v"><?= safeDate('d M Y', $d['invoice']['due']) ?></td></tr><?php endif; ?>
+    </table>
+    <?php if ($doc === 'invoice'): ?><div class="balance"><div class="lbl" style="margin:0">Amount Due</div><div class="a"><?= $R($d['invoice']['amount']) ?></div></div><?php endif; ?>
+    </div>
+  </div>
+
+  <table class="items"><thead><tr><th>Vehicle</th><th>Price</th></tr></thead><tbody><tr>
+    <td><div class="veh"><?php if (!empty($v['image'])): ?><img src="<?= e(cldImg($v['image'], CLD_CARD)) ?>" alt=""><?php endif; ?>
+      <div><div class="it-name"><?= e($app['vehicle']) ?></div>
+      <div class="it-spec"><?= e(implode(' · ', array_filter([!empty($v['mileage']) ? number_format((int)$v['mileage']) . ' km' : '', $v['transmission'] ?? '', $v['fuel'] ?? '', $v['colour'] ?? '', !empty($v['grade']) ? 'DEKRA ' . $v['grade'] : '']))) ?></div>
+      <?php if ($doc === 'approval'): ?><div class="it-spec"><strong>VIN:</strong> <?= $vin !== '' ? e($vin) : 'shown on site, on the vehicle' ?></div><?php endif; ?></div></div></td>
+    <td class="money"><?= $R($app['price']) ?></td></tr></tbody></table>
+
+<?php if ($doc === 'quote'): echo finQuoteBodyHtml($app); ?>
 
 <?php elseif ($doc === 'invoice'): ?>
   <div class="totals"><table>
