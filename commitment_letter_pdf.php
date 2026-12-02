@@ -26,7 +26,9 @@ function paTermsLetterPdf(array $app): string {
     $navy = '#0d2b7b'; $muted = '#7a8499'; $line = '#d9dfe9'; $ink = '#222222';
     $d     = $app['details'] ?? [];
     $price = (float)$app['price'];
-    $pct   = (int)($d['offer_pct'] ?? $d['usual_pct'] ?? paBandPercent($price));
+    $approved = paApprovedPct($app);   // null = letter sent at submit (before Dec 2026)
+    $offer = (int)($d['offer_pct'] ?? 0);
+    $pct   = $approved ?? (int)($d['offer_pct'] ?? $d['usual_pct'] ?? paBandPercent($price));
     $fee   = round($price * $pct / 100, 2);
     $bal   = round($price - $fee, 2);
     $usual = paBandPercent($price);
@@ -67,12 +69,14 @@ function paTermsLetterPdf(array $app): string {
 
     $p->text(108, 116, 'Vehicle price', 8.6, false, '#6b7385');            $p->text(198, 116, $R($price), 8.6, true, $ink, 'R');
     $p->line(108, 119, 198, 119, $line, 0.6);
-    $p->text(108, 123.5, 'Commitment fee you offered (' . $pct . '%)', 8.6, false, '#6b7385'); $p->text(198, 123.5, $R($fee), 8.6, true, $ink, 'R');
+    $p->text(108, 123.5, ($approved !== null ? 'Commitment fee approved (' : 'Commitment fee you offered (') . $pct . '%)', 8.6, false, '#6b7385'); $p->text(198, 123.5, $R($fee), 8.6, true, $ink, 'R');
     $p->line(108, 130, 198, 130, $navy, 1.6);
     $p->text(108, 136.5, 'BALANCE ON COLLECTION', 8.6, true, $navy);   $p->text(198, 137, $R($bal), 15, true, $navy, 'R');
 
     $p->label(12, 114, 'About the percentage');
-    $note = 'The usual commitment fee for a vehicle at this price is ' . $usual . '%. Offers from 30% to 50% are considered. Our office confirms the final percentage on your invoice; if it differs from your offer, the invoice shows the final figure.';
+    $note = $approved !== null
+        ? ($offer > 0 && $offer !== $pct ? 'You offered ' . $offer . '%. ' : '') . 'Our office approved ' . $pct . '% for this vehicle. When you confirm this letter, your commitment fee invoice for ' . $R($fee) . ' is issued to you straight away.'
+        : 'The usual commitment fee for a vehicle at this price is ' . $usual . '%. Offers from 30% to 50% are considered. Our office confirms the final percentage on your invoice; if it differs from your offer, the invoice shows the final figure.';
     foreach (AhgPdf::wrap($note, 8.3, false, 86) as $i => $l) $p->text(12, 119 + $i * 4.5, $l, 8.3);
 
     // Body text, flowing onto page 2 when needed
@@ -114,9 +118,10 @@ function paTermsLetterPdf(array $app): string {
 
     $heading('What it means for you');
     $points = [
-        ['Final percentage.', 'Our office confirms it on your proforma invoice, issued only after you confirm this letter.'],
+        $approved !== null ? ['Your invoice.', 'It is issued as soon as you confirm this letter, at the approved ' . $pct . '%.']
+                           : ['Final percentage.', 'Our office confirms it on your proforma invoice, issued only after you confirm this letter.'],
         ['24-hour invoice.', 'The invoice is valid for 24 hours. If the fee is not paid in that time, the vehicle may be sold to another buyer.'],
-        ['Buyer Code.', 'Once the fee is verified you receive your Buyer Code. You need it to come to our premises.'],
+        ['Buyer Code.', 'Once the fee has reflected in our account and is verified, you receive your Buyer Code. You need it to come to our premises.'],
         ['Test drive and inspection.', 'You have 1 hour 30 minutes to test drive and inspect the vehicle. You may bring your own mechanic. The full DEKRA report can be viewed at our office; we do not send it by WhatsApp or email.'],
         ['Your final decision.', 'Once you are happy with the vehicle, you sign off your final decision: pay the outstanding balance and proceed, switch to your alternative vehicle, or cancel for a refund.'],
         ['Refunds.', 'If you cancel, a refund is paid to the account you paid from, less ' . $R(PA_REFUND_FEE) . ' admin fee and bank charges.'],
@@ -129,7 +134,7 @@ function paTermsLetterPdf(array $app): string {
     $need(30);
     $p->rect(12, $y, 186, 25, '#f3f6fa', $line, 3, 0.6);
     $p->label(17, $y + 5.5, 'Next step: confirm you understand');
-    $p->text(17, $y + 11.5, 'Open the link below and tap "Confirm and request my invoice". We issue your invoice only after you confirm.', 8.6);
+    $p->text(17, $y + 11.5, 'Open the link below and tap "Confirm and receive my invoice". Your invoice is issued as soon as you confirm.', 8.6);
     $p->text(17, $y + 17, $confirm, 8.2, true, $navy);
     $p->text(17, $y + 22, 'Not ready to proceed? You are welcome to register and bid at auction instead: ' . APP_URL . '/register-to-bid.php', 7.6, false, $muted);
     $y += 33;

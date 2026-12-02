@@ -267,7 +267,7 @@ finHero($isFin ? '<i class="fas fa-hand-holding-dollar"></i> Finance · ' . e(fi
     <?php if (!$isFin && !in_array($s, ['declined', 'cancelled'], true)): $pc = paPercent($app); ?>
       <div class="ap-card">
         <div class="ap-card-head"><i class="fas fa-file-invoice-dollar"></i> <?= match ($s) {
-            'requested' => 'Your Proforma Invoice Is Being Prepared', 'invoiced' => 'Pay Your Commitment Fee',
+            'requested' => !paLetterSent($app) ? 'Your Offer Is Being Reviewed' : (paTermsConfirmed($app) ? 'Your Invoice Is Being Prepared' : 'Confirm Your Commitment Fee'), 'invoiced' => 'Pay Your Commitment Fee',
             'expired' => 'Your Invoice Has Expired', 'pop_uploaded' => 'Verifying Your Payment', default => 'Your Pre-Auction Purchase' } ?></div>
         <div class="ap-card-body">
           <div class="ap-rowline"><span class="lbl">Total price</span><span class="val"><?= $R($app['price']) ?></span></div>
@@ -275,16 +275,18 @@ finHero($isFin ? '<i class="fas fa-hand-holding-dollar"></i> Finance · ' . e(fi
           <div class="ap-rowline fee"><span class="lbl">Commitment fee (<?= $pc ?>%)</span><span class="val"><?= $R($inv ? $inv['commitment_fee_amount'] : paCommitment($app)) ?></span></div>
           <div class="ap-rowline big"><span class="lbl">Outstanding after your test drive</span><span class="val"><?= $R($inv ? $inv['outstanding_amount'] : (float)$app['price'] - paCommitment($app)) ?></span></div>
           <?php else: ?>
-          <div class="ap-rowline"><span class="lbl">Commitment fee</span><span class="val">Set by our team on your proforma invoice</span></div>
+          <div class="ap-rowline"><span class="lbl">Commitment fee</span><span class="val">You offered <?= (int)($d['offer_pct'] ?? 0) ?>% — our office is reviewing it</span></div>
           <?php endif; ?>
           <?php if (!empty($d['alt'])): ?><div class="ap-rowline"><span class="lbl">Alternative vehicle</span><span class="val"><?= e($d['alt']['title']) ?></span></div><?php endif; ?>
           <?php if ($inv): ?><div class="ap-rowline"><span class="lbl">Invoice</span><span class="val"><?= e($inv['invoice_number']) ?></span></div><?php endif; ?>
 
-          <?php if ($s === 'requested' && !paTermsConfirmed($app)): ?>
+          <?php if ($s === 'requested' && !paLetterSent($app)): ?>
+            <div class="alert alert-info" style="margin:1rem 0 0"><i class="fas fa-hourglass-half"></i><span>Our office is reviewing your commitment-fee offer. Once it is approved we email you a <strong>commitment-fee letter</strong> to confirm, and your invoice follows as soon as you confirm.</span></div>
+          <?php elseif ($s === 'requested' && !paTermsConfirmed($app)): ?>
             <div class="ap-notice" style="margin-top:1rem"><i class="fas fa-file-signature"></i><div><strong>Confirm your commitment fee</strong> — read what the fee is for and what it means for you, then request your invoice.</div></div>
-            <a class="btn btn-primary btn-lg btn-block" href="<?= e(APP_URL) ?>/confirm_terms.php?t=<?= e($app['token']) ?>"><i class="fas fa-file-signature"></i> Read &amp; Confirm — Request My Invoice</a>
+            <a class="btn btn-primary btn-lg btn-block" href="<?= e(APP_URL) ?>/confirm_terms.php?t=<?= e($app['token']) ?>"><i class="fas fa-file-signature"></i> Read &amp; Confirm — Receive My Invoice</a>
           <?php elseif ($s === 'requested'): ?>
-            <div class="alert alert-info" style="margin:1rem 0 0"><i class="fas fa-hourglass-half"></i><span>Our team is preparing your personalised proforma invoice — usually within the hour. It comes to you by email and appears here.</span></div>
+            <div class="alert alert-info" style="margin:1rem 0 0"><i class="fas fa-hourglass-half"></i><span>You confirmed the letter. Our team is preparing your commitment fee invoice — it comes to you by email and appears here.</span></div>
           <?php elseif ($s === 'invoiced' && $inv): ?>
             <div class="ap-notice"><i class="fas fa-clock"></i><div><strong>Valid for 24 hours</strong> — until <?= safeDate('l j F, H:i', $inv['expires_at']) ?>. This window is set by the financial institution; once it closes the vehicle returns to the auction process.</div></div>
             <a class="btn btn-primary btn-lg btn-block" href="<?= e(paInvoiceLink($inv)) ?>"><i class="fas fa-upload"></i> View Invoice &amp; Upload Proof of Payment</a>
@@ -336,10 +338,11 @@ finHero($isFin ? '<i class="fas fa-hand-holding-dollar"></i> Finance · ' . e(fi
     <?php /* ── Test drive ── */ ?>
     <?php if (($isFin && in_array($s, ['approved', 'completed'], true)) || (!$isFin && in_array($s, ['paid', 'completed'], true))): $v = $d['viewing'] ?? []; ?>
       <div class="ap-card" id="viewing">
-        <div class="ap-card-head"><i class="fas fa-car-side"></i> Your Test Drive</div>
+        <div class="ap-card-head"><i class="fas fa-calendar-check"></i> Your Appointment</div>
         <div class="ap-card-body">
           <?php if (($v['status'] ?? '') === 'confirmed'): ?>
-            <div class="alert alert-success" style="margin:0 0 .8rem"><i class="fas fa-calendar-check"></i><span>Confirmed: <strong><?= e(finViewingLabel($v)) ?></strong></span></div>
+            <div class="alert alert-success" style="margin:0 0 .8rem"><i class="fas fa-calendar-check"></i><span><?= !empty($v['rescheduled']) ? 'Rescheduled to' : 'Confirmed:' ?> <strong><?= e(finViewingLabel($v)) ?></strong></span></div>
+            <p class="ap-help">Need another day or time? Call <?= e(COMPANY_PHONE) ?> or <a href="<?= e(finWhatsAppUrl($app)) ?>" target="_blank" rel="noopener">WhatsApp us</a> and we will move it.</p>
             <?php if (!empty($v['note'])): ?><p class="ap-help"><?= nl2br(e($v['note'])) ?></p><?php endif; ?>
           <?php elseif (!empty($v['date'])): ?>
             <div class="alert alert-info" style="margin:0 0 .8rem"><i class="fas fa-hourglass-half"></i><span>You asked for <strong><?= e(finViewingLabel($v)) ?></strong> — our team confirms the time with you.</span></div>

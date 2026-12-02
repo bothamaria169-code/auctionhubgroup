@@ -141,8 +141,13 @@ switch ($action) {
         $err = $isFin ? 'Not a pre-auction request.' : paIssueInvoice($app, (int)($_POST['percent'] ?? 0), $note, (int)$admin['sub'], $by);
         $done = 'Proforma invoice issued (valid 24 hours) — the email is in the Outbox for approval. It is also in the Deal Builder → Pre-Auction.';
         break;
+    case 'pa_approve_pct':
+        $err = $isFin ? 'Not a pre-auction request.' : paApprovePct($app, (int)($_POST['percent'] ?? 0), $note, $by);
+        $done = 'Commitment fee approved at ' . (int)($_POST['percent'] ?? 0) . '%. The commitment-fee letter is in the Outbox — check it and press Send. The invoice is issued when the client confirms.';
+        break;
     case 'pa_approve':
-        $err = $isFin ? 'Not a pre-auction request.' : paApproveInvoice($app, $note, $by);
+        $err = $isFin ? 'Not a pre-auction request.'
+             : (empty($_POST['funds_reflected']) ? 'Tick "The funds have reflected in our bank account" first — the Buyer Code is only issued once the money is in.' : paApproveInvoice($app, $note, $by));
         $done = 'Approved — vehicle Presold, Buyer Code ' . ($app['buyer_code'] ?? '') . '. The Buyer Code email is in the Outbox for approval.';
         break;
     case 'pa_review_decline':
@@ -150,7 +155,8 @@ switch ($action) {
         $done = 'Commitment Declined letter is in the Outbox — check it and press Send. The vehicle stays reserved while the client decides.';
         break;
     case 'pa_review_topup':
-        $err = $isFin ? 'Not a pre-auction request.' : paReviewTopupPaid($app, $note, $by);
+        $err = $isFin ? 'Not a pre-auction request.'
+             : (empty($_POST['funds_reflected']) ? 'Tick "The funds have reflected in our bank account" first.' : paReviewTopupPaid($app, $note, $by));
         $done = 'Top-up received — approved. The Buyer Code email is in the Outbox for approval.';
         break;
     case 'pa_review_refund':
@@ -222,7 +228,7 @@ switch ($action) {
         break;
     case 'viewing':
         $err = finConfirmViewing($app, (string)($_POST['date'] ?? ''), substr((string)($_POST['time'] ?? ''), 0, 5), $note, $by);
-        $done = 'Test drive confirmed — the email is in the Outbox for approval.';
+        $done = 'Appointment ' . (count($app['details']['viewing_history'] ?? []) && !empty($app['details']['viewing']['rescheduled']) ? 'rescheduled' : 'booked') . ' for ' . finViewingLabel($app['details']['viewing'] ?? []) . ' — the email is in the Outbox for approval.';
         break;
     case 'complete':
         if (!in_array($app['status'], ['approved', 'paid'], true)) { $err = 'Only an approved / Presold application can be completed.'; break; }

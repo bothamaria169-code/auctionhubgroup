@@ -453,16 +453,16 @@ $isPendingBidder  = $currentUser && in_array($currentUser['bidder_status'], ['pe
         <div class="pa-steps-inner" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1.5rem;position:relative;">
             <?php
             $steps = [
-                ['1','fa-user-pen','#005BA1','Submit Your Details',
-                 'Provide your full name, ID or passport number, contact details, and physical address. Our team issues a personalised proforma invoice within the hour. You may also nominate an <strong>alternative vehicle</strong> at this stage.'],
-                ['2','fa-file-invoice-dollar','#8b5cf6','Review & Sign Your Invoice',
-                 'You receive a legally binding pre-auction invoice outlining the total price, commitment fee, outstanding balance, your chosen vehicle, and your nominated alternative. Valid for <strong>24 hours</strong>.'],
+                ['1','fa-user-pen','#005BA1','Submit Your Details &amp; Offer',
+                 'Provide your full name, ID or passport number, contact details, physical address and the <strong>commitment fee %</strong> you offer. Our office approves or adjusts it and emails you a commitment-fee letter. You may also nominate an <strong>alternative vehicle</strong> at this stage.'],
+                ['2','fa-file-invoice-dollar','#8b5cf6','Confirm the Letter — Receive Your Invoice',
+                 'Read and confirm the commitment-fee letter. Your legally binding pre-auction invoice is issued straight away, outlining the total price, commitment fee, outstanding balance, your chosen vehicle, and your nominated alternative. Valid for <strong>24 hours</strong>.'],
                 ['3','fa-coins','#f59e0b','Pay the Commitment Fee — Vehicle Goes Presold Under Your Name',
                  'Pay the commitment fee (typically <strong>30–50% of the asking price</strong>). The vehicle is immediately marked <strong>Presold</strong> and registered under your name with the financial institution. No other buyer can access it. Upload your proof of payment straight away.'],
                 ['4','fa-id-badge','#25D366','Receive Your Unique Buyer Code',
-                 'Once payment is verified with the financial institution, you receive your unique <strong>Buyer Code</strong> by email. This code is your exclusive access pass to the vehicle — <strong>no Buyer Code, no entry</strong>.'],
-                ['5','fa-car-side','#ef4444','Test Drive &amp; Inspect — Then Decide',
-                 'Arrive at our premises with your Buyer Code. You have a full <strong>1 hour 30 minutes</strong> to test drive and inspect the vehicle — bring your own mechanic. You can <strong>proceed with the purchase, cancel the deal for a full refund, or switch to your nominated alternative vehicle</strong>. Once you are happy with the vehicle, you sign off your final decision.'],
+                 'Once the funds have reflected and are verified with the financial institution, you receive your unique <strong>Buyer Code</strong> by email. This code is your exclusive access pass to the vehicle — <strong>no Buyer Code, no entry</strong>.'],
+                ['5','fa-car-side','#ef4444','Your Appointment — Test Drive &amp; Decide',
+                 'Our team books your appointment date and time, and moves it if you need another slot. Arrive at our premises with your Buyer Code. You have a full <strong>1 hour 30 minutes</strong> to test drive and inspect the vehicle — bring your own mechanic. You can <strong>proceed with the purchase, cancel the deal for a full refund, or switch to your nominated alternative vehicle</strong>. Once you are happy with the vehicle, you sign off your final decision.'],
             ];
             foreach ($steps as [$num, $icon, $color, $title, $desc]):
             ?>

@@ -278,6 +278,7 @@ function invSendPreauction(array &$app, string $by): string {
     if (!$inv) return 'There is no invoice to send.';
     if (!in_array($inv['status'], ['draft', 'pending'], true)) return 'This invoice can no longer be sent (it is ' . $inv['status'] . ').';
     if (!in_array($app['status'], ['requested', 'expired', 'invoiced'], true)) return 'This request is past the invoice step.';
+    if (!paTermsConfirmed($app)) return 'The client has not confirmed the commitment-fee letter yet. Approve the % and send the letter first; the invoice follows when they confirm.';
     if (empty($inv['buyer_email'])) return 'Add the client\'s email address first.';
     $pdo->prepare("UPDATE preauction_invoices SET status = 'pending', sent_at = NOW(), expires_at = ?, invoice_date = COALESCE(invoice_date, CURDATE()) WHERE id = ?")
         ->execute([date('Y-m-d H:i:s', strtotime('+' . INV_PAY_HOURS . ' hours')), $inv['id']]);

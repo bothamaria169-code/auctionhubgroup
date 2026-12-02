@@ -68,7 +68,7 @@ const FIN_STATUS_LABELS = [
         'cancelled' => 'Cancelled by the client',
     ],
     'preauction' => [
-        'requested'    => 'New — issue the proforma invoice',
+        'requested'    => 'New — approve the commitment % and send the letter',
         'invoiced'     => 'Proforma invoice sent — awaiting commitment fee',
         'pop_uploaded' => 'Proof of payment uploaded — verify & approve',
         'expired'      => 'Invoice expired (24 h) — re-issue or close',
@@ -733,7 +733,9 @@ function paCommitment(array $app): float {
 function paTermsLetterHtml(array $app): string {
     $d      = $app['details'] ?? [];
     $price  = (float)$app['price'];
-    $pct    = (int)($d['offer_pct'] ?? $d['usual_pct'] ?? paBandPercent($price));
+    $ok     = paApprovedPct($app);   // null = letter sent at submit (before Dec 2026), on the client's own offer
+    $offer  = (int)($d['offer_pct'] ?? 0);
+    $pct    = $ok ?? (int)($d['offer_pct'] ?? $d['usual_pct'] ?? paBandPercent($price));
     $fee    = round($price * $pct / 100, 2);
     $bal    = round($price - $fee, 2);
     $bank   = $d['bank']['name'] ?? '';
@@ -745,17 +747,22 @@ function paTermsLetterHtml(array $app): string {
         . '<p>Thank you for enquiring about a <strong>Pre-Auction Purchase</strong>. This letter explains the commitment fee for the vehicle you selected, <strong>' . e($app['vehicle']) . '</strong>, and what it means for you. Please read it carefully before you request your invoice.</p>'
         . '<div class="highlight-box">'
         . '<p><strong>Vehicle price:</strong> ' . $R($price) . '</p>'
-        . '<p><strong>Commitment fee you offered:</strong> ' . $pct . '% = <strong>' . $R($fee) . '</strong></p>'
-        . '<p style="font-size:13px;color:#555;">The usual commitment fee for a vehicle at this price is ' . $usual . '%. Our office confirms the final percentage on your invoice.</p>'
+        . ($ok !== null
+            ? '<p><strong>Commitment fee approved:</strong> ' . $pct . '% = <strong>' . $R($fee) . '</strong></p>'
+              . ($offer > 0 && $offer !== $pct ? '<p style="font-size:13px;color:#555;">You offered ' . $offer . '%. Our office approved ' . $pct . '% for this vehicle.</p>' : '')
+            : '<p><strong>Commitment fee you offered:</strong> ' . $pct . '% = <strong>' . $R($fee) . '</strong></p>'
+              . '<p style="font-size:13px;color:#555;">The usual commitment fee for a vehicle at this price is ' . $usual . '%. Our office confirms the final percentage on your invoice.</p>')
         . '<p><strong>Outstanding balance on collection:</strong> ' . $R($bal) . '</p>'
         . ($bank !== '' ? '<p><strong>Your bank:</strong> ' . e($bank) . '</p>' : '')
         . '</div>'
         . '<h3 style="color:#005BA1;font-size:16px;">What the commitment fee is for</h3>'
         . '<p>It reserves the vehicle for you. Once your commitment fee is paid and verified, the vehicle is marked <strong>Presold</strong> under your name with the financial institution, and no other buyer can bid on or access it.</p>'
         . '<h3 style="color:#005BA1;font-size:16px;">What it means for you</h3><ul style="margin:0 0 12px 20px;padding:0;font-size:14px;line-height:1.9;">'
-        . '<li>Our office confirms the final percentage on your proforma invoice. If it differs from your offer, the invoice shows the final figure.</li>'
+        . ($ok !== null
+            ? '<li>When you confirm this letter, your commitment fee invoice for <strong>' . $R($fee) . '</strong> is issued to you straight away.</li>'
+            : '<li>Our office confirms the final percentage on your proforma invoice. If it differs from your offer, the invoice shows the final figure.</li>')
         . '<li>The invoice is valid for <strong>24 hours</strong>. If the fee is not paid in that time, the vehicle may be sold to another buyer.</li>'
-        . '<li>Once the fee is verified you receive your <strong>Buyer Code</strong>. You need it to come to our premises.</li>'
+        . '<li>Once the fee has reflected in our account and is verified, you receive your <strong>Buyer Code</strong>. You need it to come to our premises.</li>'
         . '<li>You then have <strong>1 hour 30 minutes</strong> to test drive and inspect the vehicle. You may bring your own mechanic. The full DEKRA report can be viewed at our office.</li>'
         . '<li>Once you are happy with the vehicle, you <strong>sign off your final decision</strong>: pay the outstanding balance and proceed, switch to your alternative vehicle, or cancel for a refund.</li>'
         . '<li>If you cancel, a refund is paid less <strong>' . $R(PA_REFUND_FEE) . '</strong> admin fee and bank charges.</li>'
@@ -763,13 +770,79 @@ function paTermsLetterHtml(array $app): string {
         . '<li>Vehicles are sold <em>voetstoots</em>, and each one is only available while it is advertised.</li></ul>'
         . '<h3 style="color:#005BA1;font-size:16px;">Verify our company details</h3>' . finCompanyDetailsTableHtml()
         . '<p><strong>Please confirm you have read and understood these terms:</strong></p>'
-        . '<p><a href="' . e($link) . '" style="display:inline-block;background:#005BA1;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:700;">Confirm and request my invoice</a></p>'
+        . '<p><a href="' . e($link) . '" style="display:inline-block;background:#005BA1;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:700;">Confirm and receive my invoice</a></p>'
         . '<p style="font-size:13px;color:#555;">Not ready to proceed? You are welcome to <a href="' . APP_URL . '/register-to-bid.php">register and bid</a> on vehicles at auction instead.</p>';
 }
 
 /** True once the client has confirmed the commitment-fee letter. */
 function paTermsConfirmed(array $app): bool {
     return !empty($app['details']['terms_confirmed_at']);
+}
+
+/*
+ * Pre-auction sequence (Dec 2026):
+ *   1 client submits the form (offers a %)  2 office approves or adjusts the % → commitment-fee letter
+ *   3 client confirms the letter → invoice issued at once  4 fee paid → office approves or declines
+ *   5 Buyer Code once the funds reflect  6 office books the appointment (can be rescheduled).
+ */
+
+/** The commitment % the office approved for the letter, or null while the client's offer is still being reviewed. */
+function paApprovedPct(array $app): ?int {
+    $p = $app['details']['pct_approved']['pct'] ?? null;
+    return $p === null ? null : (int)$p;
+}
+
+/** True once the client has been sent a commitment-fee letter (requests before Dec 2026 got it at submit). */
+function paLetterSent(array $app): bool {
+    if (paApprovedPct($app) !== null) return true;
+    foreach ($app['details']['emails'] ?? [] as $m) if (str_starts_with((string)($m['what'] ?? ''), 'Request received')) return true;
+    return false;
+}
+
+/** Step 2: the office approves (or adjusts) the client's offer and the commitment-fee letter goes to the Outbox. */
+function paApprovePct(array &$app, int $pct, string $note, string $by): string {
+    [$min, $max] = paRange();
+    if ($app['kind'] !== 'preauction' || $app['status'] !== 'requested') return 'The commitment fee can only be approved on a new request.';
+    if (paTermsConfirmed($app)) return 'The client has already confirmed the letter — change the percentage on the invoice instead.';
+    if ($pct < $min || $pct > $max) return "Choose a commitment fee between $min% and $max%.";
+    $again = paApprovedPct($app) !== null;
+    $app['details']['pct_approved'] = ['pct' => $pct, 'offered' => (int)($app['details']['offer_pct'] ?? 0), 'note' => $note, 'by' => $by, 'at' => date('Y-m-d H:i:s')];
+    $app['percent'] = $pct;
+    $app['amount'] = round((float)$app['price'] * $pct / 100, 2);
+    finLog($app, ($again ? 'Commitment fee changed to ' : 'Commitment fee approved at ') . $pct . '% (' . formatRand($app['amount']) . ') — letter sent to confirm', $by);
+    require_once __DIR__ . '/commitment_letter_pdf.php';
+    $pdf = null;
+    try { $pdf = paTermsLetterFile($app); } catch (Throwable $e) { error_log('[AHG fin] letter pdf: ' . $e->getMessage()); }
+    $ok = finMailClient($app, 'Your Commitment Fee Letter — please confirm to receive your invoice',
+        preg_replace('~^<p>Dear [^<]*</p>~', '', paTermsLetterHtml($app))   // finMailClient() already opens with "Dear <name>"
+        . ($note !== '' ? '<div class="highlight-box"><p>' . nl2br(e($note)) . '</p></div>' : '')
+        . ($pdf ? '<p style="font-size:13px;color:#555;">A PDF copy of this letter is attached for your records.</p>' : ''),
+        'Follow My Request', '', '', $pdf ? [$pdf => 'AHG Commitment Fee Letter ' . finRef($app) . '.pdf'] : []);
+    finRecordMail($app, 'Commitment fee letter (' . $pct . '%)', $ok);
+    if (!$ok) return 'The letter could not be put in the Outbox. Please try again.';
+    return '';
+}
+
+/** Step 3: the client confirmed the letter, so the invoice is issued straight away at the approved %. */
+function paConfirmTerms(array &$app): string {
+    if (!in_array($app['status'], ['requested', 'expired'], true)) return 'This request has already moved on. Please contact us if you need help.';
+    if (!paLetterSent($app)) return 'Our office is still reviewing your commitment-fee offer. We email your letter as soon as it is approved.';
+    if (!paTermsConfirmed($app)) {
+        $app['details']['terms_confirmed_at'] = date('Y-m-d H:i:s');
+        $app['details']['terms_confirmed_ip'] = $_SERVER['REMOTE_ADDR'] ?? null;
+        finLog($app, 'Confirmed the commitment-fee letter');
+    }
+    $pct = paApprovedPct($app);
+    $err = $pct !== null ? paIssueInvoice($app, $pct, '', 0, 'client (confirmed the letter)') : 'no approved percentage (request from before Dec 2026)';
+    finSave($app);
+    $inv = paInvoiceRow($app);
+    if ($err === '' && $inv) {
+        finMailOffice($app, 'Client confirmed the letter — invoice ' . $inv['invoice_number'] . ' issued (24 h). Release the invoice email in the Outbox');
+    } else {
+        error_log('[AHG fin] auto invoice ' . finRef($app) . ': ' . $err);
+        finMailOffice($app, 'Client confirmed the commitment fee — send the invoice (it was not issued automatically)');
+    }
+    return '';
 }
 
 function paInvoiceRow(array $app): ?array {
@@ -1075,8 +1148,9 @@ function finSteps(string $kind): array {
         ? [['fa-calculator', '#005BA1', 'Assessment & Quote'], ['fa-calendar-days', '#0078d7', 'Choose Your Term'],
            ['fa-file-signature', '#8b5cf6', 'Documents & Deposit'], ['fa-id-badge', '#e8a000', 'Buyer Code'],
            ['fa-car-side', '#ef4444', 'Test Drive'], ['fa-key', '#25D366', 'Sign & Drive Away']]
-        : [['fa-user-pen', '#005BA1', 'Submit Your Details'], ['fa-file-invoice-dollar', '#8b5cf6', 'Proforma Invoice'],
-           ['fa-coins', '#f59e0b', 'Commitment Fee'], ['fa-id-badge', '#25D366', 'Buyer Code'], ['fa-car-side', '#ef4444', 'Test Drive & Decide']];
+        : [['fa-user-pen', '#005BA1', 'Submit Your Details'], ['fa-percent', '#0078d7', 'Offer Approved'],
+           ['fa-file-signature', '#8b5cf6', 'Confirm the Letter'], ['fa-coins', '#f59e0b', 'Invoice & Payment'],
+           ['fa-id-badge', '#25D366', 'Buyer Code'], ['fa-calendar-check', '#ef4444', 'Appointment']];
 }
 
 /** Steps completed so far (0-based index of the current step). */
@@ -1090,12 +1164,17 @@ function finStepIndex(array $app): int {
         };
     }
     return match ($s) {
-        'requested', 'expired' => 1, 'invoiced' => 2, 'pop_uploaded' => 3, 'paid' => 4,
-        'completed', 'refund' => 5, default => 0,
+        'requested' => paTermsConfirmed($app) ? 3 : (paLetterSent($app) ? 2 : 1),
+        'expired', 'invoiced' => 3, 'pop_uploaded' => 4, 'paid' => 5,
+        'completed', 'refund' => 6, default => 0,
     };
 }
 
 function finStatusLabel(array $app): string {
+    if ($app['kind'] === 'preauction' && $app['status'] === 'requested') {
+        if (paTermsConfirmed($app)) return 'Letter confirmed — send the invoice';
+        if (paLetterSent($app))     return 'Letter sent — waiting for the client to confirm';
+    }
     return FIN_STATUS_LABELS[$app['kind']][$app['status']] ?? ucfirst($app['status']);
 }
 
@@ -1691,14 +1770,21 @@ function finApprove(array &$app, string $by): string {
 
 function finConfirmViewing(array &$app, string $date, string $time, string $note, string $by): string {
     if ($err = finViewingError($date, $time)) return $err;
-    $app['details']['viewing'] = ['date' => $date, 'time' => $time, 'status' => 'confirmed', 'note' => $note, 'at' => date('Y-m-d H:i:s')];
-    finLog($app, 'Test drive confirmed for ' . finViewingLabel($app['details']['viewing']), $by);
-    $ok = finMailClient($app, 'Test Drive Confirmed — ' . date('D j M', strtotime($date)) . ' at ' . $time,
-        '<p>Your test drive is confirmed for <strong>' . e(finViewingLabel($app['details']['viewing'])) . '</strong> at ' . e(COMPANY_ADDRESS) . '.</p>'
+    $old = $app['details']['viewing'] ?? [];
+    $re  = ($old['status'] ?? '') === 'confirmed';   // already booked: this is a reschedule
+    if ($re && $old['date'] === $date && $old['time'] === $time) return 'The appointment is already booked for that day and time.';
+    if ($re) $app['details']['viewing_history'][] = $old + ['replaced_at' => date('Y-m-d H:i:s'), 'replaced_by' => $by];
+    $app['details']['viewing'] = ['date' => $date, 'time' => $time, 'status' => 'confirmed', 'note' => $note, 'at' => date('Y-m-d H:i:s'),
+                                  'rescheduled' => $re ? count($app['details']['viewing_history']) : 0];
+    $when = finViewingLabel($app['details']['viewing']);
+    finLog($app, $re ? 'Appointment rescheduled from ' . finViewingLabel($old) . ' to ' . $when : 'Appointment booked for ' . $when, $by);
+    $ok = finMailClient($app, ($re ? 'Appointment Rescheduled — ' : 'Appointment Confirmed — ') . date('D j M', strtotime($date)) . ' at ' . $time,
+        ($re ? '<p>Your appointment has been <strong>moved</strong>. It is no longer on ' . e(finViewingLabel($old)) . '.</p>' : '')
+        . '<p>Your test drive and inspection ' . ($re ? 'is now booked' : 'is confirmed') . ' for <strong>' . e($when) . '</strong> at ' . e(COMPANY_ADDRESS) . '.</p>'
         . ($note !== '' ? '<div class="highlight-box"><p>' . nl2br(e($note)) . '</p></div>' : '')
         . '<p>Present your <strong>Buyer Code (' . e((string)$app['buyer_code']) . ')</strong> on arrival and bring your ID and driver\'s licence. You have <strong>1 hour 30 minutes</strong> — you are welcome to bring your own mechanic.</p>',
         'View my booking', 'viewing');
-    finRecordMail($app, 'Test drive confirmed', $ok);
+    finRecordMail($app, $re ? 'Appointment rescheduled' : 'Appointment confirmed', $ok);
     return '';
 }
 
@@ -1763,9 +1849,11 @@ function finAdminWhatsAppText(array $app): string {
         };
     } else {
         $body = match ($app['status']) {
-            'requested' => function_exists('paTermsConfirmed') && !paTermsConfirmed($app)
-                ? "Thank you for your pre-auction request. We emailed you a commitment-fee letter that explains what the fee is for and what it means for you.\n\nNext step: read it and tap *Confirm and request my invoice*:\n" . APP_URL . "/confirm_terms.php?t=" . $app['token'] . "\n\nIf you'd rather not commit now, you can register and bid on auction day instead."
-                : "Thank you for confirming the commitment-fee letter. We are preparing your invoice and will send it shortly.",
+            'requested' => !paLetterSent($app)
+                ? "Thank you for your pre-auction request and your commitment-fee offer of " . (int)($d['offer_pct'] ?? 0) . "%. We are reviewing it now and will send you a commitment-fee letter to confirm shortly."
+                : (!paTermsConfirmed($app)
+                ? "Thank you for your pre-auction request. We approved a commitment fee of " . paPercent($app) . "% (" . formatRand(paCommitment($app)) . ") and emailed you a commitment-fee letter that explains what the fee is for and what it means for you.\n\nNext step: read it and tap *Confirm and receive my invoice*. Your invoice is issued as soon as you confirm:\n" . APP_URL . "/confirm_terms.php?t=" . $app['token'] . "\n\nIf you'd rather not commit now, you can register and bid on auction day instead."
+                : "Thank you for confirming the commitment-fee letter. We are preparing your invoice and will send it shortly."),
             'invoiced'  => "Your commitment-fee invoice has been sent to your email. It is valid for 24 hours.\n\nNext steps:\n1. Pay by EFT using the reference on the invoice\n2. Upload your proof of payment here: $link\n\nOnce payment is verified you receive your Buyer Code and we book your test drive.",
             'pop_uploaded' => match ($app['details']['review']['status'] ?? '') {
                 'declined' => "We are sorry: " . ($app['details']['review']['institution'] ?? 'the financial institution') . " requires " . ((int)($app['details']['review']['percent'] ?? 0) >= 100 ? 'full settlement' : (int)($app['details']['review']['percent'] ?? 0) . '%') . " on this vehicle, so we could not accept your commitment yet. Your payment is safe in your name and the vehicle stays reserved.\n\nYou decide on your request page:\n1. Go ahead: top up " . formatRand((float)($app['details']['review']['topup'] ?? 0)) . " (it comes off the price)\n2. Do not go ahead: refund of your commitment fee\n\n$link",

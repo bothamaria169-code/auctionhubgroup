@@ -5,9 +5,10 @@
 // Details": full name, ID/passport, contact details, physical address,
 // and an alternative vehicle. The client does NOT choose a test-drive date:
 // staff book it in Admin once the commitment fee is verified. The client offers a commitment fee % within the range (usual: 50% to R100,000,
-// 40% to R150,000, 30% above); the office approves or adjusts it when it issues the proforma
-// invoice from Admin → Finance & Pre-Auction (a preauction_invoices row,
-// valid 24 hours).
+// 40% to R150,000, 30% above). Sequence (Dec 2026): the office approves or adjusts the % in
+// Admin → Finance & Pre-Auction, which sends the commitment-fee letter; the client confirms it on
+// confirm_terms.php and the invoice (preauction_invoices, valid 24 hours) is issued at once;
+// fee paid → approve or decline → Buyer Code once the funds reflect → staff book the appointment.
 // ============================================================
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/auth.php';
@@ -67,26 +68,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'alt'       => $alt ? ['id' => (int)$alt['id'], 'title' => finVehicleTitle($alt), 'price' => finPrice($alt)] : null,
                 'message'   => trim(mb_substr((string)($_POST['message'] ?? ''), 0, 2000)),
             ]);
-            finLog($app, 'Submitted details');
-            require_once __DIR__ . '/commitment_letter_pdf.php';
-            $letterPdf = paTermsLetterFile($app);   // attached as a PDF copy of the letter
-            $ok = finMailClient($app, 'Your Commitment Fee Letter — please confirm before we issue your invoice',
-                preg_replace('~^<p>Dear [^<]*</p>~', '', paTermsLetterHtml($app))   // finMailClient() already opens with "Dear <name>"
-                . '<p style="font-size:13px;color:#555;">A PDF copy of this letter is attached for your records.</p>',
-                'Follow My Request', '', '', $letterPdf ? [$letterPdf => 'AHG Commitment Fee Letter ' . finRef($app) . '.pdf'] : []);
-            finRecordMail($app, 'Request received', $ok);
+            finLog($app, 'Submitted details — offered ' . $offerPct . '%');
             finSave($app);
-            finMailOffice($app, 'New Pre-Auction Request — issue the proforma invoice');
-            finFlash('success', 'Your request is in. Our team issues your proforma invoice shortly — you can follow every step on this page. Keep the link to this page — it is private to you.');
+            // No letter yet: the office first approves or adjusts the % (Admin → Finance & Pre-Auction), which sends the letter.
+            finMailOffice($app, 'New Pre-Auction Request — approve the ' . $offerPct . '% offer and send the commitment-fee letter');
+            finFlash('success', 'Your request is in. Our office reviews your commitment-fee offer of ' . $offerPct . '% and emails you a commitment-fee letter to confirm. You can follow every step on this page — keep the link, it is private to you.');
             header('Location: ' . finLink($app));
             exit;
         } catch (Throwable $e) {
             error_log('[AHG preauction_request] ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
             if (!empty($app['id'])) {
-                // The request is already saved: the letter PDF or an email failed. Don't tell the client it failed
+                // The request is already saved and a later step failed. Don't tell the client it failed
                 // (a retry only creates a duplicate) — send them on to their page and alert the office.
                 try { finLog($app, 'Submit step failed: ' . $e->getMessage(), 'system'); finSave($app); } catch (Throwable $e2) { error_log('[AHG preauction_request] save after error: ' . $e2->getMessage()); }
-                try { finMailOffice($app, 'New Pre-Auction Request — CHECK IT: the commitment-fee letter step failed'); } catch (Throwable $e3) {}
+                try { finMailOffice($app, 'New Pre-Auction Request — CHECK IT: a step after saving failed'); } catch (Throwable $e3) {}
                 finFlash('success', 'Your request is in. Our team will contact you shortly — you can follow every step on this page. Keep the link to this page — it is private to you.');
                 header('Location: ' . finLink($app));
                 exit;
@@ -114,7 +109,7 @@ require_once __DIR__ . '/header.php';
 require __DIR__ . '/fin_ui.php';
 
 finHero('<i class="fas fa-key"></i> Pre-Auction Purchase', 'Secure It Before the Hammer Falls',
-    'Submit your details and our team issues your personalised proforma invoice. Pay the commitment fee and the vehicle goes <strong style="color:#fff">Presold under your name</strong> — no competing bids, no floor drama.',
+    'Submit your details and your commitment-fee offer. Our office approves it and sends you a letter to confirm, then your invoice. Pay the commitment fee and the vehicle goes <strong style="color:#fff">Presold under your name</strong> — no competing bids, no floor drama.',
     '<a href="' . APP_URL . '/preauction.php">Pre-Auction Purchase</a><span class="sep">/</span>Submit Your Details',
     ['DEKRA-inspected', 'Commitment fee on your invoice', '1h30 test drive', 'Full refund option']);
 ?>
@@ -147,12 +142,12 @@ finHero('<i class="fas fa-key"></i> Pre-Auction Purchase', 'Secure It Before the
           <div class="<?= $grp('phone') ?>"><label class="form-label" for="phone">Cellphone <span class="required">*</span></label><input class="form-control" id="phone" type="tel" name="phone" autocomplete="tel" required value="<?= $val('phone') ?>"><?= $err('phone') ?></div>
           <div class="<?= $grp('email') ?>"><label class="form-label" for="email">Email <span class="required">*</span></label><input class="form-control" id="email" type="email" name="email" autocomplete="email" required value="<?= $val('email', $pageUser['email'] ?? '') ?>"><?= $err('email') ?></div>
           <div class="full <?= $grp('address') ?>"><label class="form-label" for="address">Physical address <span class="required">*</span></label><input class="form-control" id="address" name="address" autocomplete="street-address" required value="<?= $val('address') ?>"><?= $err('address') ?></div>
-          <div class="<?= $grp('offer_pct') ?>"><label class="form-label" for="offer_pct">Commitment fee you offer (%) <span class="required">*</span></label><input class="form-control" id="offer_pct" name="offer_pct" type="number" inputmode="numeric" min="<?= $paMin ?>" max="<?= $paMax ?>" step="1" required value="<?= $val('offer_pct', (string)$paBand) ?>"><span class="ap-help">Usual for a vehicle at this price: <?= $paBand ?>%. You may offer between <?= $paMin ?>% and <?= $paMax ?>%. Our office approves or adjusts your offer when it issues your proforma invoice.</span><?= $err('offer_pct') ?></div>
+          <div class="<?= $grp('offer_pct') ?>"><label class="form-label" for="offer_pct">Commitment fee you offer (%) <span class="required">*</span></label><input class="form-control" id="offer_pct" name="offer_pct" type="number" inputmode="numeric" min="<?= $paMin ?>" max="<?= $paMax ?>" step="1" required value="<?= $val('offer_pct', (string)$paBand) ?>"><span class="ap-help">Usual for a vehicle at this price: <?= $paBand ?>%. You may offer between <?= $paMin ?>% and <?= $paMax ?>%. Our office approves or adjusts your offer, then emails you a commitment-fee letter to confirm.</span><?= $err('offer_pct') ?></div>
           <div class="<?= $grp('bank_name') ?>"><label class="form-label" for="bank_name">Which bank do you bank with? <span class="required">*</span></label><select class="form-control" id="bank_name" name="bank_name" required><option value="">Choose…</option><?= $opt2(FIN_BANKS, 'bank_name') ?></select><?= $err('bank_name') ?></div>
           <div class="full form-group"><label class="form-label" for="message">Anything else? <span style="font-weight:400;color:#889">optional</span></label><textarea class="form-control" id="message" name="message" rows="2"><?= $val('message') ?></textarea></div>
           <div class="full <?= isset($errors['agree']) ? 'ap-err' : '' ?>">
             <label class="ap-check"><input type="checkbox" name="mechanic" value="1"<?= !empty($old['mechanic']) ? ' checked' : '' ?>><span>I will bring my own mechanic to the test drive</span></label>
-            <label class="ap-check"><input type="checkbox" name="agree" value="1"<?= !empty($old['agree']) ? ' checked' : '' ?>><span>I understand the proforma invoice is valid for 24 hours, the vehicle goes Presold once my commitment fee is verified, and that I may cancel after the test drive for a refund less R<?= number_format(PA_REFUND_FEE, 2) ?> admin and bank charges.</span></label><?= $err('agree') ?>
+            <label class="ap-check"><input type="checkbox" name="agree" value="1"<?= !empty($old['agree']) ? ' checked' : '' ?>><span>I understand the invoice is issued once I confirm the commitment-fee letter and is valid for 24 hours, the vehicle goes Presold once my commitment fee has reflected and is verified, and that I may cancel after the test drive for a refund less R<?= number_format(PA_REFUND_FEE, 2) ?> admin and bank charges.</span></label><?= $err('agree') ?>
           </div>
         </div>
         <button class="btn btn-primary btn-lg btn-block" type="submit" style="margin-top:1rem"><i class="fas fa-paper-plane"></i> Submit My Details</button>
@@ -165,11 +160,12 @@ finHero('<i class="fas fa-key"></i> Pre-Auction Purchase', 'Secure It Before the
         <div class="ap-card-head"><i class="fas fa-route"></i> From Enquiry to Driving Away</div>
         <div class="ap-card-body">
           <ol class="ap-mini-steps">
-            <li><strong>Submit your details</strong> — and nominate an alternative vehicle.</li>
-            <li><strong>Review your proforma invoice</strong> — total price, commitment fee and outstanding balance. Valid for 24 hours.</li>
-            <li><strong>Pay the commitment fee</strong> — the vehicle goes Presold under your name. Upload your proof of payment.</li>
-            <li><strong>Receive your Buyer Code</strong> — your access pass. No Buyer Code, no entry.</li>
-            <li><strong>Test drive &amp; inspect for 1h30</strong> — our team books the date with you.</li><li><strong>Sign off your decision</strong> — once you are happy with the vehicle, proceed, switch to your alternative, or cancel.</li>
+            <li><strong>Submit your details</strong> — offer your commitment fee % and nominate an alternative vehicle.</li>
+            <li><strong>We approve your offer</strong> — our office approves or adjusts the % and emails you a commitment-fee letter.</li>
+            <li><strong>Confirm the letter</strong> — your commitment-fee invoice is issued straight away. Valid for 24 hours.</li>
+            <li><strong>Pay the commitment fee</strong> — upload your proof of payment. We approve it, or let you know if the financial institution needs more.</li>
+            <li><strong>Receive your Buyer Code</strong> — once the funds reflect. Your access pass: no Buyer Code, no entry.</li>
+            <li><strong>Your appointment</strong> — our team books your test drive (1h30) and can move it if you need another time.</li><li><strong>Sign off your decision</strong> — once you are happy with the vehicle, proceed, switch to your alternative, or cancel.</li>
           </ol>
         </div>
       </div>
