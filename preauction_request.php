@@ -55,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors && enquiryRateLimited(6, 900))       $errors['form'] = 'You have sent several requests already — we will be in touch. For anything urgent call ' . COMPANY_PHONE . '.';
 
     if (!$errors) {
+        $app = null;
         try {
             $app = finCreate('preauction', ['name' => $name, 'email' => $email, 'phone' => $phone, 'user_id' => $pageUser['sub'] ?? null], $vehicle, 0, null, [
                 'id_number' => $idNo,
@@ -80,7 +81,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . finLink($app));
             exit;
         } catch (Throwable $e) {
-            error_log('[AHG preauction_request] ' . $e->getMessage());
+            error_log('[AHG preauction_request] ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+            if (!empty($app['id'])) {
+                // The request is already saved: the letter PDF or an email failed. Don't tell the client it failed
+                // (a retry only creates a duplicate) — send them on to their page and alert the office.
+                try { finLog($app, 'Submit step failed: ' . $e->getMessage(), 'system'); finSave($app); } catch (Throwable $e2) { error_log('[AHG preauction_request] save after error: ' . $e2->getMessage()); }
+                try { finMailOffice($app, 'New Pre-Auction Request — CHECK IT: the commitment-fee letter step failed'); } catch (Throwable $e3) {}
+                finFlash('success', 'Your request is in. Our team will contact you shortly — you can follow every step on this page. Keep the link to this page — it is private to you.');
+                header('Location: ' . finLink($app));
+                exit;
+            }
             $errors['form'] = 'Sorry, we could not save your request. Please call ' . COMPANY_PHONE . ' or WhatsApp ' . COMPANY_WHATSAPP . '.';
         }
     }
@@ -89,6 +99,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $val = fn(string $k, string $d = '') => e((string)($old[$k] ?? $d));
 $err = fn(string $k) => isset($errors[$k]) ? '<span class="ap-err-text">' . e($errors[$k]) . '</span>' : '';
 $grp = fn(string $k, string $x = '') => trim('form-group ' . $x . (isset($errors[$k]) ? ' ap-err' : ''));
+// <option> list for a plain list of values (value = label), keeping the client's choice after an error.
+$opt2 = function (array $list, string $k) use ($old): string {
+    $cur = (string)($old[$k] ?? '');
+    $h = '';
+    foreach ($list as $v) $h .= '<option value="' . e((string)$v) . '"' . ($cur === (string)$v ? ' selected' : '') . '>' . e((string)$v) . '</option>';
+    return $h;
+};
 
 $pageTitle       = 'Pre-Auction Purchase — Secure Your Vehicle Before Auction';
 $pageDescription = 'Secure a bank-stock vehicle at the financial institution\'s price before it reaches the auction floor. Pay the commitment fee on your proforma invoice, receive your Buyer Code and test drive for 1h30.';

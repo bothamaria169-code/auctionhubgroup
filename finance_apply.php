@@ -46,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors && enquiryRateLimited(6, 900)) $errors['form'] = 'You have sent several applications already — we will be in touch. For anything urgent call ' . COMPANY_PHONE . '.';
 
     if (!$errors) {
+        $app = null;
         try {
             $name = trim($f['first_names'] . ' ' . $f['surname']);
             $app = finCreate('finance', ['name' => $name, 'email' => $f['email'], 'phone' => $f['phone'], 'user_id' => $pageUser['sub'] ?? null], $vehicle, $deposit, null, [
@@ -78,7 +79,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . finLink($app, 'plans'));
             exit;
         } catch (Throwable $e) {
-            error_log('[AHG finance_apply] ' . $e->getMessage());
+            error_log('[AHG finance_apply] ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+            if (!empty($app['id'])) {
+                // The application is already saved: a later step (quote, emails) failed. Send the client on to
+                // their page instead of "could not save" — a retry would only create a duplicate.
+                if (empty($app['details']['quote'])) $app['status'] = 'review';   // Admin shows "Referred — assess and call the client"
+                try { finLog($app, 'Submit step failed: ' . $e->getMessage(), 'system'); finSave($app); } catch (Throwable $e2) { error_log('[AHG finance_apply] save after error: ' . $e2->getMessage()); }
+                try { finMailOffice($app, 'New Finance Application — CHECK IT: the quote step failed, please quote manually'); } catch (Throwable $e3) {}
+                finFlash('success', 'Thank you — your application is in. Our finance team will contact you within one business day. Keep the link to this page — it is private to you.');
+                header('Location: ' . finLink($app));
+                exit;
+            }
             $errors['form'] = 'Sorry, we could not save your application. Please call ' . COMPANY_PHONE . ' or WhatsApp ' . COMPANY_WHATSAPP . '.';
         }
     }
