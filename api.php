@@ -1775,7 +1775,7 @@ switch ($action) {
         try {
             $stmt = $pdo->prepare("
                 SELECT id, status, end_time, current_price, start_price,
-                       min_increment, reserve_price, item_name
+                       min_increment, reserve_price, item_name, is_sold
                 FROM auctions WHERE id = ? FOR UPDATE
             ");
             $stmt->execute([$auctionId]);
@@ -1783,6 +1783,13 @@ switch ($action) {
 
             if (!$auction)                       { $pdo->rollBack(); fail('Auction not found.'); }
             if ($auction['status'] === 'closed') { $pdo->rollBack(); fail('This auction is already closed.'); }
+            // A sold or ended lot can't take bids: a late bid would change the winner after the close
+            if ((int)$auction['is_sold'])        { $pdo->rollBack(); fail('This vehicle is already sold.'); }
+            if (!in_array($auction['status'], ['active', 'upcoming'], true)) { $pdo->rollBack(); fail('This auction is not open for bids.'); }
+            if ($auction['end_time'] && strtotime($auction['end_time']) < time()) {
+                $pdo->rollBack();
+                fail('This auction ended at ' . date('d M H:i', strtotime($auction['end_time'])) . '. Relist it to take new bids, or record a floor sale with Mark Sold.');
+            }
 
             $currentPrice = (float)$auction['current_price'];
             $minBid = $currentPrice > 0

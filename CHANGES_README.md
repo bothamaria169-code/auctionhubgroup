@@ -262,6 +262,11 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
   bids and relists them as Upcoming (`undo_all_sold` in `api.php`, `RECENT_SOLD_SQL` in
   `auction_close.php`). Every old sale and its bids are copied into the change log first.
 
+### 3.13 Office bids on sold or ended vehicles are refused
+- `admin_place_bid` (Bid Desk and Manual Bids & Floor) now refuses sold lots, lots that are not
+  Live or Upcoming, and lots whose end time has passed, the same as client bids. Before, only
+  "closed" was blocked, so a late office bid could change the winner after the close.
+
 ---
 
 ## 4. Testing notes
