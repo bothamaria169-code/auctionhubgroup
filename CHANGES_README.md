@@ -185,6 +185,22 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
   card turns green when our bidder leads. Modelled on BidCo's `admin/bid-desk.php`, simplified
   (no auto-bid / max bids yet).
 
+### 3.7b Paste from a dealer (Import Vehicles → Facebook & stock lists)
+- An assistant pastes a partner dealer's listing text and uploads the photos; **Prepare draft for the
+  admin** (`api.php` → `stock_assist`, `stock_assist_helper.php`).
+- Text: rewritten into the Auction Hub format (title, Specifications, Features, closing line about the
+  DEKRA report at our office and voetstoots). Uses the Groq model the news writer uses (`GROQ_API_KEY`)
+  when set, with instructions to use only stated facts; otherwise rules (`parseVehicleText()` plus spec
+  and feature detection). Either way `stockAssistScrub()` removes dealer names, phone numbers, emails,
+  links, addresses, monthly/finance/deposit/trade-in offers, emojis and hashtags. Capitals in titles are
+  fixed (`stockAssistTitleCase()`).
+- Photos (`stockAssistEnhance()`, GD only): EXIF straighten, gentle per-channel auto-levels (1% clip,
+  60% blend), light sharpen, longest side 1600 px (never enlarged), progressive JPEG with metadata
+  removed. The untouched original is kept as `oNN.ext` in the draft folder (not served).
+- Saved as a stock draft with `source = 'dealer'`; the draft card shows "From a dealer · check before
+  publishing" and the dealer's original text (`dealer_original.txt`) to compare. **The admin publishes**
+  as with any draft. Only admins can use it (there is no separate assistant login).
+
 ### 3.8 Admin simplification
 - Menu cut from 27 items to 19, in groups: **Today**, **Clients**, **Payments**, **Vehicles**,
   **Marketing**, **Settings & Staff** (`$adminNav` in `admin_dashboard.php`). Menu items can carry a

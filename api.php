@@ -3864,6 +3864,37 @@ switch ($action) {
         ok(['message' => 'Draft saved. Review it below, then publish.', 'id' => $id]);
     }
 
+    // Paste from a dealer: rewrite the text the Auction Hub way, improve the photos, save as a draft for the admin to confirm
+    case 'stock_assist': {
+        $admin = adminOnly();
+        require_once __DIR__ . '/stock_assist_helper.php';
+        ahgSchemaReady();
+        $text = trim(strip_tags((string)($_POST['dealer_text'] ?? '')));
+        if (mb_strlen($text) < 20) fail('Paste the dealer\'s listing text (at least a line or two).');
+        $files = [];
+        foreach ((array)($_FILES['photos']['tmp_name'] ?? []) as $i => $tmp) {
+            $files[] = ['tmp_name' => $tmp, 'error' => $_FILES['photos']['error'][$i], 'size' => $_FILES['photos']['size'][$i]];
+        }
+        if (!$files) fail('Add the dealer\'s photos.');
+        $makes = $pdo->query("SELECT id, name FROM makes ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $r = stockAssistRewrite($text, $makes);
+        $id = saveUploadDraft([
+            'branch_id' => (int)($_POST['branch_id'] ?? 0) ?: null, 'title' => $r['title'] ?: 'Vehicle', 'description' => $r['description'],
+            'year' => $r['year'] ?: null, 'make_id' => $r['make_id'] ?: null, 'mileage' => $r['mileage'] ?: null, 'price' => $r['price'] ?: null,
+        ], $files, (int)$admin['sub']);
+        $pdo->prepare("UPDATE stock_drafts SET source = 'dealer' WHERE id = ?")->execute([$id]);
+        $dir = stockDraftDir($id);
+        @file_put_contents("$dir/dealer_original.txt", $text);
+        $improved = 0;
+        if (!empty($_POST['enhance'])) {
+            $photos = json_decode((string)$pdo->query("SELECT photos FROM stock_drafts WHERE id = " . (int)$id)->fetchColumn(), true) ?: [];
+            foreach ($photos as $k => $f) { $nf = stockAssistEnhance($dir, $f); if ($nf !== '') { $photos[$k] = $nf; $improved++; } }
+            $pdo->prepare("UPDATE stock_drafts SET photos = ? WHERE id = ?")->execute([json_encode(array_values($photos)), $id]);
+        }
+        ok(['message' => 'Draft ready: "' . $r['title'] . '". ' . ($r['ai'] ? 'Text rewritten by the assistant' : 'Text set out by the rules (no AI key)')
+            . ($improved ? ", $improved photo" . ($improved === 1 ? '' : 's') . ' improved' : '') . '. Check it below, then publish.', 'id' => $id]);
+    }
+
     // Edit a draft's details and which photos to keep (in order)
     case 'stock_draft_save': {
         adminOnly();

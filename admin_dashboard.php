@@ -6220,6 +6220,7 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
     require __DIR__ . '/admin_applications_tab.php'; ?>
 
 <?php elseif ($activeTab === 'stock'):
+    require_once __DIR__ . '/stock_assist_helper.php';
     $stBranches = $pdo->query("SELECT id, name FROM branches WHERE " . openBranchSql() . " ORDER BY id")->fetchAll(PDO::FETCH_KEY_PAIR);
     $stMakes    = $pdo->query("SELECT id, name FROM makes ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
     $stPage     = max(1, (int)($_GET['spage'] ?? 1));
@@ -6285,6 +6286,27 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
     </div>
 
     <!-- Dealer / branch stock list (ported from BidCo's Dealer Stock seeder) -->
+    <!-- Paste from a dealer: the assistant pastes and uploads; the system rewrites and improves; the admin confirms -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <h3 style="margin-top:0"><i class="fas fa-paste"></i> Paste from a dealer</h3>
+      <p class="text-muted" style="font-size:.85rem;margin-top:0;">
+        Copy the listing text from the partner dealer and add their photos. The text is set out the Auction Hub way (title, specs, features)
+        and the dealer's name, numbers, links and finance offers are removed; nothing is added that the dealer did not say.
+        Photos are straightened, brightened, colour-balanced and sharpened, without changing the vehicle. It is saved as a draft below:
+        <strong>an admin checks it against the dealer's original text and publishes it.</strong> Only use stock from dealers who agreed.
+      </p>
+      <div id="saResult"></div>
+      <form id="saForm" class="st-form">
+        <label>Dealer's listing text *<textarea name="dealer_text" class="form-control" rows="6" placeholder="Paste the dealer's ad here: name, year, mileage, price, features…" required></textarea></label>
+        <div class="grid-2" style="gap:.6rem;">
+          <label>Branch<select name="branch_id" class="form-control"><?= $branchOpts(null) ?></select></label>
+          <label>Dealer's photos *<input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple class="form-control" required></label>
+        </div>
+        <label style="flex-direction:row;align-items:center;gap:.4rem;font-weight:600"><input type="checkbox" name="enhance" value="1" checked> Improve photo quality</label>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-wand-magic-sparkles"></i> Prepare draft for the admin</button>
+      </form>
+    </div>
+
     <div class="card" style="margin-bottom:1.5rem;">
       <h3 style="margin-top:0"><i class="fas fa-table-list"></i> From a stock list or website</h3>
       <p class="text-muted" style="font-size:.85rem;margin-top:0;">
@@ -6343,7 +6365,11 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
               <?php foreach (SALE_CHANNELS as $k => $l): ?><option value="<?= e($k) ?>"<?= $k === 'floor' ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
             </select></label>
           </div>
-          <details><summary>Post text / description</summary><textarea name="description" class="form-control" rows="4"><?= e($d['description'] ?? '') ?></textarea></details>
+          <?php if ($d['source'] === 'dealer'): ?><span class="badge" style="align-self:flex-start;background:#fff4e5;color:#8a5a00">From a dealer · check before publishing</span><?php endif; ?>
+          <details<?= $d['source'] === 'dealer' ? ' open' : '' ?>><summary>Post text / description</summary><textarea name="description" class="form-control" rows="<?= $d['source'] === 'dealer' ? 9 : 4 ?>"><?= e($d['description'] ?? '') ?></textarea></details>
+          <?php if ($d['source'] === 'dealer' && ($saOrig = stockAssistOriginal((int)$d['id'])) !== ''): ?>
+            <details><summary>Dealer's original text (compare)</summary><pre style="white-space:pre-wrap;font-size:.78rem;background:#f6f8fb;padding:.5rem;border-radius:6px;max-height:220px;overflow:auto"><?= e($saOrig) ?></pre></details>
+          <?php endif; ?>
           <details class="st-lot-opts"><summary>Auction times (new lots)</summary>
             <div class="grid-2" style="gap:.5rem;">
               <label>Start<input type="datetime-local" name="start_time" class="form-control" value="<?= date('Y-m-d\T09:00', strtotime('+1 day')) ?>"></label>
@@ -6504,6 +6530,17 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
             if (!added) dlShow(dlBatch);
         });
         try { const last = localStorage.getItem('ahg_dl_batch'); if (last) dlShow(last); } catch (e) {}
+
+        // Paste from a dealer
+        document.getElementById('saForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const out = document.getElementById('saResult'), fd = new FormData(e.target);
+            fd.append('action', 'stock_assist');
+            const b = e.target.querySelector('button'); b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing…';
+            try { const d = await post(fd); say(out, d.success, d.message); if (d.success) setTimeout(() => location.reload(), 1400); }
+            catch { say(out, false, 'Upload failed. Try fewer or smaller photos.'); }
+            b.disabled = false; b.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> Prepare draft for the admin';
+        });
 
         // New stock
         document.getElementById('stNewForm').addEventListener('submit', async e => {
