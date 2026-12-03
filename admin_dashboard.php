@@ -339,6 +339,10 @@ try {
     if ($d >= 1 && $d <= 60) $relistDays = $d;
 } catch (Throwable $e) { /* settings table missing: defaults */ }
 $expiredNoBids = (int)$expiredCounts['all'] - (int)$expiredCounts['bids'];
+$soldTotal = 0;
+$soldRecent = 0;
+try { $soldTotal = (int)$pdo->query("SELECT COUNT(*) FROM auctions WHERE is_sold = 1")->fetchColumn(); } catch (Throwable $e) {}
+try { ahgSchemaReady(); $soldRecent = (int)$pdo->query("SELECT COUNT(*) FROM auctions a WHERE " . RECENT_SOLD_SQL)->fetchColumn(); } catch (Throwable $e) {}
 
 $aWhere = [];
 $aParams = [];
@@ -1469,6 +1473,60 @@ require_once 'header.php';
       document.addEventListener('DOMContentLoaded', window.updateRelistExpiredBtn);
     })();
     </script>
+
+    <?php if ($soldTotal > 0): ?>
+    <!-- ── Undo every sale and relist as Upcoming ─────────────── -->
+    <details class="card" id="undoAllSoldCard" style="margin-bottom:1.5rem;border:2px solid #c62828;">
+      <summary style="cursor:pointer;font-weight:700;color:#c62828;min-height:40px;display:flex;align-items:center;gap:.5rem;">
+        <i class="fas fa-rotate-left"></i> Undo sales and relist as Upcoming (<?= $soldRecent ?> sold in the last 2 days)
+      </summary>
+      <p class="text-muted" style="font-size:.88rem;margin:.5rem 0;">
+        Clears the sold price, date and buyer, takes the vehicles off the Sold page,
+        clears their bids and puts them up as <strong>Upcoming</strong>. Each old sale and its bids are copied into
+        the change log, but nothing puts them back automatically.
+      </p>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end;">
+        <label style="display:flex;flex-direction:column;font-size:.8rem;font-weight:600;">Which
+          <select id="uasScope" class="form-control" onchange="uasLabel()">
+            <option value="recent" data-n="<?= $soldRecent ?>">Sold in the last 2 days (<?= $soldRecent ?>)</option>
+            <option value="all" data-n="<?= $soldTotal ?>">Every sold vehicle (<?= $soldTotal ?>)</option>
+          </select></label>
+        <label style="display:flex;flex-direction:column;font-size:.8rem;font-weight:600;">Starts
+          <input type="datetime-local" id="uasStart" class="form-control" value="<?= date('Y-m-d\TH:00', strtotime('+1 hour')) ?>"></label>
+        <label style="display:flex;flex-direction:column;font-size:.8rem;font-weight:600;">Ends
+          <input type="datetime-local" id="uasEnd" class="form-control" value="<?= date('Y-m-d\T18:00', strtotime('+7 days')) ?>"></label>
+        <button type="button" class="btn" id="uasBtn" style="background:#c62828;color:#fff;min-height:42px;" onclick="undoAllSold()">
+          <i class="fas fa-rotate-left"></i> <span>Undo <?= $soldRecent ?> sales</span></button>
+      </div>
+      <div id="uasResult" style="margin-top:.75rem;"></div>
+    </details>
+    <script>
+    const uasSel = () => document.getElementById('uasScope');
+    window.uasLabel = function () {
+      const n = parseInt(uasSel().selectedOptions[0].dataset.n, 10);
+      const btn = document.getElementById('uasBtn');
+      btn.querySelector('span').textContent = `Undo ${n} sale${n === 1 ? '' : 's'}`;
+      btn.disabled = n === 0;
+    };
+    document.addEventListener('DOMContentLoaded', window.uasLabel);
+    window.undoAllSold = async function () {
+      const scope = uasSel().value;
+      const n = parseInt(uasSel().selectedOptions[0].dataset.n, 10);
+      const which = scope === 'all' ? 'ALL' : 'the last 2 days\' ';
+      const typed = prompt(`This undoes ${which} ${n} sale(s) and relists them as Upcoming. Type ${n} to confirm.`);
+      if (typed === null) return;
+      const result = document.getElementById('uasResult');
+      if (parseInt(typed, 10) !== n) { result.innerHTML = '<div class="alert alert-error">Number did not match. Nothing was changed.</div>'; return; }
+      const btn = document.getElementById('uasBtn'); btn.disabled = true;
+      try {
+        const data = await postApi({action: 'undo_all_sold', confirm: n, scope: scope,
+          start_time: document.getElementById('uasStart').value, end_time: document.getElementById('uasEnd').value});
+        result.innerHTML = `<div class="alert alert-${data.success ? 'success' : 'error'}">${escHtml(data.message)}</div>`;
+        if (data.success) setTimeout(() => location.reload(), 2500); else btn.disabled = false;
+      } catch { result.innerHTML = '<div class="alert alert-error">Error undoing the sales.</div>'; btn.disabled = false; }
+    };
+    </script>
+    <?php endif; ?>
 
     <!-- ── Go Live: all vehicles live for N days (default 10) ── -->
     <div class="card" id="goLiveCard" style="margin-bottom:1.5rem;border:2px solid #43a047;">

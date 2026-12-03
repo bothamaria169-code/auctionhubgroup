@@ -15,6 +15,9 @@ const AHG_AUTO_SELL_MAX_DAYS = 3;
 // Unsold lots whose end time has passed: live, upcoming or closed, never drafts.
 // Used by Admin → Auctions → "Relist expired vehicles". Alias the table as a.
 const EXPIRED_UNSOLD_SQL = "a.is_sold = 0 AND a.status IN ('active','upcoming','closed') AND a.end_time IS NOT NULL AND a.end_time < NOW()";
+// Sold in the last 2 days: by sold date, or marked sold by an admin in that time (Undo recent sales)
+const RECENT_SOLD_SQL = "a.is_sold = 1 AND (a.sold_date >= NOW() - INTERVAL 2 DAY
+    OR a.id IN (SELECT l.auction_id FROM admin_activity_log l WHERE l.action IN ('mark_sold','edit_sale') AND l.created_at >= NOW() - INTERVAL 2 DAY AND l.auction_id IS NOT NULL))";
 
 /**
  * Close an auction: mark as sold, create purchase request, notify winner.

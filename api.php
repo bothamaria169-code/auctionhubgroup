@@ -4299,6 +4299,49 @@ switch ($action) {
         ok(['message' => 'Sale removed: ' . $lot['item_name'] . ' is back to Closed (unsold).']);
     }
 
+    // Sold lots (last 2 days, or all): undo the sale and put them back up as Upcoming with new times.
+    // Each sale (price, date, buyer, channel) is copied into the change log first;
+    // the admin must type the number of sold lots to confirm.
+    case 'undo_all_sold': {
+        $admin = adminOnly();
+        $start = trim($_POST['start_time'] ?? '');
+        $end   = trim($_POST['end_time'] ?? '');
+        if (!strtotime($start) || !strtotime($end)) fail('Set both a start and an end time.');
+        if (strtotime($start) <= time()) fail('For Upcoming, the start time must be in the future.');
+        if (strtotime($end) <= strtotime($start)) fail('End time must be after start time.');
+        $start = date('Y-m-d H:i:s', strtotime($start));
+        $end   = date('Y-m-d H:i:s', strtotime($end));
+
+        // scope 'recent' (default) = sold in the last 2 days; 'all' = every sold vehicle
+        $scope = ($_POST['scope'] ?? 'recent') === 'all' ? 'all' : 'recent';
+        ahgSchemaReady();
+        $rows = $pdo->query("SELECT a.id, a.final_price, a.sold_date, a.sold_to, a.sold_to_user_id, a.sale_channel FROM auctions a WHERE "
+            . ($scope === 'all' ? 'a.is_sold = 1' : RECENT_SOLD_SQL))->fetchAll();
+        if (!$rows) fail($scope === 'all' ? 'There are no sold vehicles to undo.' : 'No vehicles were sold in the last 2 days.');
+        if ((int)($_POST['confirm'] ?? -1) !== count($rows)) fail('Confirmation did not match: there are ' . count($rows) . ' vehicles to undo. Reload the page and try again. Nothing was changed.');
+
+        $undo = $pdo->prepare("UPDATE auctions SET is_sold = 0, final_price = NULL, sold_date = NULL, sold_to = NULL, sold_to_user_id = NULL, sale_channel = NULL WHERE id = ? AND is_sold = 1");
+        $pdo->beginTransaction();
+        try {
+            foreach ($rows as $r) {
+                logAdminAction($admin, 'undo_sold', (int)$r['id'], [
+                    'previous_price' => (float)$r['final_price'], 'previous_date' => $r['sold_date'],
+                    'previous_buyer' => $r['sold_to'], 'previous_buyer_user_id' => $r['sold_to_user_id'],
+                    'previous_channel' => $r['sale_channel'], 'bulk' => 'undo_sold_' . $scope,
+                ], true);
+                $undo->execute([(int)$r['id']]);
+            }
+            $pdo->commit();
+        } catch (PDOException $e) {
+            $pdo->rollBack();
+            if (str_contains($e->getMessage(), 'admin_activity_log')) fail('Undo needs the change-log table first: run sql/ahg_admin_activity_log.sql in phpMyAdmin.');
+            fail('Undo failed, nothing was changed: ' . $e->getMessage());
+        }
+        $ids = array_map(fn($r) => (int)$r['id'], $rows);
+        relistLots($admin, $ids, $start, $end, 'upcoming');
+        ok(['message' => count($ids) . ' sale(s) undone and relisted as Upcoming, ' . date('d M H:i', strtotime($start)) . ' – ' . date('d M H:i', strtotime($end)) . '. The old sale details are in the change log.']);
+    }
+
     // Many lots: [{id, price}, …] — every price is checked before anything is saved
     case 'bulk_mark_sold': {
         $admin = adminOnly();

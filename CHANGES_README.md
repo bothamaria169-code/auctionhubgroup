@@ -254,6 +254,14 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
   `stock_drafts.sourcing_lead_id` are created automatically (`db_schema.php`). No MySQL triggers
   (shared hosting often blocks them); the gate is enforced in PHP at both steps.
 
+### 3.12 Undo sales and relist as Upcoming (Auctions tab, red card)
+- Choose **Sold in the last 2 days** (default: sold date in the last 2 days, or marked sold / sale
+  edited by an admin in that time) or **Every sold vehicle**, set the new start and end, type the
+  number shown to confirm.
+- Clears sold price, date, buyer and sale channel, takes the vehicles off the Sold page, clears their
+  bids and relists them as Upcoming (`undo_all_sold` in `api.php`, `RECENT_SOLD_SQL` in
+  `auction_close.php`). Every old sale and its bids are copied into the change log first.
+
 ---
 
 ## 4. Testing notes
