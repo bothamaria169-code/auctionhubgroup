@@ -689,6 +689,7 @@ require_once 'header.php';
     'Vehicles' => [
       ['auctions',   'Auctions',            'fa-car',          0],
       ['stock',      'Import Vehicles',     'fa-file-import',  0, array_keys($adminSubTabs['import'])],
+      ['url:admin_sourcing.php', 'Sourcing Leads', 'fa-binoculars', 0],
       ['url:admin_bid_desk.php', 'Bid Desk',   'fa-gavel',    0],
       ['manual_bid', 'Manual Bids &amp; Floor', 'fa-people-group', 0],
       ['events',     'Events',              'fa-calendar-alt', 0],

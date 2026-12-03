@@ -237,6 +237,23 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
   on Register to Bid styled like the other fields. Checked at 360 px and 390 px: no sideways
   scrolling on the forms, admin menu, to-do list, WhatsApp box, guide section or emails.
 
+### 3.11 Sourcing Leads (Vehicles → Sourcing Leads, `admin_sourcing.php`)
+- For vehicles found for sale elsewhere (Facebook, Gumtree, dealer sites, referrals). A lead is a
+  **seller to contact, never a listing**. Nothing is scraped and no seller photos are copied.
+- Save a lead by pasting the post link, or with the **Save to AHG** bookmark button (drag it to the
+  bookmarks bar, tap it on a post: the page opens with the link, seller and post text filled in).
+  The same link saved twice updates the first lead.
+- Status: New → Contacted / No reply → Interested / Declined. Calls and messages are logged with a time.
+- **Hard gate** (`srcGate()` in `sourcing_helper.php`): a lead can become a stock draft only with a
+  signed mandate to sell (uploaded, signed on or before today, not expired) **and** a latest inspection
+  that passed. The draft uses our own inspection photos and goes to Import Vehicles → Drafts to check.
+- Publishing (`stock_draft_publish` in `api.php`) checks the gate again, so an expired mandate or a
+  later failed inspection blocks the listing.
+- Mandate files are private (`ahg_import/sourcing/{lead}`), viewable by admins only.
+- New tables `sourcing_leads`, `sourcing_mandates`, `sourcing_inspections` and column
+  `stock_drafts.sourcing_lead_id` are created automatically (`db_schema.php`). No MySQL triggers
+  (shared hosting often blocks them); the gate is enforced in PHP at both steps.
+
 ---
 
 ## 4. Testing notes

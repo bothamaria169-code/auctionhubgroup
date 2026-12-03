@@ -200,6 +200,52 @@ const AHG_SCHEMA_TABLES = [
             INDEX idx_ob_status (status),
             INDEX idx_ob_app (app_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    // Admin → Sourcing Leads: vehicles found for sale elsewhere (Facebook, Gumtree, a dealer).
+    // A lead is someone to contact, never a listing: it can only become a stock draft once
+    // there is a live signed mandate and a passed inspection (sourcing_helper.php → srcGate()).
+    'sourcing_leads' => "
+        CREATE TABLE IF NOT EXISTS sourcing_leads (
+            id              INT AUTO_INCREMENT PRIMARY KEY,
+            source          VARCHAR(20)   NOT NULL DEFAULT 'facebook',
+            source_url      VARCHAR(2000) NOT NULL,
+            url_hash        CHAR(40)      NOT NULL,
+            seller_name     VARCHAR(200)  NULL,
+            seller_contact  VARCHAR(300)  NULL,
+            vehicle_hint    VARCHAR(500)  NULL,
+            notes           TEXT          NULL,
+            contact_status  VARCHAR(12)   NOT NULL DEFAULT 'new',
+            captured_by     INT           NULL,
+            draft_id        INT           NULL,
+            created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_src_url (url_hash),
+            INDEX idx_src_status (contact_status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    'sourcing_mandates' => "
+        CREATE TABLE IF NOT EXISTS sourcing_mandates (
+            id           INT AUTO_INCREMENT PRIMARY KEY,
+            lead_id      INT          NOT NULL,
+            mandate_ref  VARCHAR(200) NOT NULL,
+            file_name    VARCHAR(120) NULL,
+            signed_at    DATE         NOT NULL,
+            expires_at   DATE         NULL,
+            added_by     INT          NULL,
+            created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_srcm_lead (lead_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    'sourcing_inspections' => "
+        CREATE TABLE IF NOT EXISTS sourcing_inspections (
+            id            INT AUTO_INCREMENT PRIMARY KEY,
+            lead_id       INT          NOT NULL,
+            inspector     VARCHAR(200) NOT NULL,
+            report_ref    VARCHAR(300) NOT NULL,
+            passed        TINYINT(1)   NOT NULL,
+            inspected_at  DATE         NOT NULL,
+            notes         TEXT         NULL,
+            added_by      INT          NULL,
+            created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_srci_lead (lead_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 ];
 
 // Columns added to existing tables (table => [column => ALTER statement])
@@ -213,6 +259,10 @@ const AHG_SCHEMA_COLUMNS = [
         'is_floor_bidder' => "ALTER TABLE users ADD COLUMN is_floor_bidder TINYINT(1) NOT NULL DEFAULT 0",
         // Which bank the client uses (asked on every client form)
         'bank_name' => "ALTER TABLE users ADD COLUMN bank_name VARCHAR(40) NULL",
+    ],
+    'stock_drafts' => [
+        // Set when a draft was made from a sourcing lead: publishing re-checks the mandate and inspection
+        'sourcing_lead_id' => "ALTER TABLE stock_drafts ADD COLUMN sourcing_lead_id INT NULL",
     ],
     'enquiries' => [
         'bank_name' => "ALTER TABLE enquiries ADD COLUMN bank_name VARCHAR(40) NULL AFTER phone",

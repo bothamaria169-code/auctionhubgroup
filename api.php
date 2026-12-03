@@ -3931,6 +3931,12 @@ switch ($action) {
         $st->execute([$id]);
         $d = $st->fetch();
         if (!$d) fail('Draft not found (already published?).');
+        // Drafts made from a sourcing lead: the mandate and inspection must still be valid
+        if (!empty($d['sourcing_lead_id'])) {
+            require_once __DIR__ . '/sourcing_helper.php';
+            $gate = srcGate((int)$d['sourcing_lead_id']);
+            if (!$gate['ok']) fail('Sourcing lead #' . (int)$d['sourcing_lead_id'] . ' still needs ' . implode(' and ', $gate['missing']) . '. Fix it under Sourcing Leads first.');
+        }
         if (mb_strlen(trim($d['title'])) < 3) fail('Give the vehicle a name first (Save, then publish).');
         $photos = json_decode($d['photos'] ?: '[]', true) ?: [];
         if (!$photos) fail('This draft has no photos.');
