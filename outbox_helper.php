@@ -18,13 +18,28 @@ use PHPMailer\PHPMailer\PHPMailer;
 const OUTBOX_HOLD_KINDS = [
     'fin_finance'      => 'Finance application',
     'fin_preauction'   => 'Pre-auction request',
-    'buyer_code'       => 'Pre-auction Buyer Code',
-    'declination'      => 'Pre-auction declined',
     'refund_processed' => 'Refund paid',
     'refund_rejected'  => 'Refund declined',
     'auction_winner'   => 'You won (auction close)',
     'auction_won'      => 'You won (manual sale)',
 ];
+
+// Not held (Dec 2026): the Buyer Code ('buyer_code') and the pre-auction decline
+// ('declination') emails. They are only sent when an admin presses "Approve & Send
+// Buyer Code" or "Decline & Send Letter" after checking the payment, so that press
+// IS the approval and the email goes out at once.
+
+/**
+ * Run $fn with the Outbox bypassed: emails it sends go straight to the client.
+ * For decisions an admin has just confirmed on screen (payment-stage approve / decline).
+ */
+function outboxSendNow(callable $fn) {
+    $had = array_key_exists('AHG_OUTBOX_SENDING', $GLOBALS);
+    $prev = $GLOBALS['AHG_OUTBOX_SENDING'] ?? null;
+    $GLOBALS['AHG_OUTBOX_SENDING'] = true;
+    try { return $fn(); }
+    finally { if ($had) $GLOBALS['AHG_OUTBOX_SENDING'] = $prev; else unset($GLOBALS['AHG_OUTBOX_SENDING']); }
+}
 
 /** Should this kind of email wait for approval? */
 function outboxShouldHold(string $kind): bool {

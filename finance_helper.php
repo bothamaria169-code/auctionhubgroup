@@ -965,14 +965,18 @@ function paApproveInvoice(array &$app, string $note, string $by): string {
     if (!$inv || !in_array($inv['status'], ['pending', 'pop_uploaded'], true)) return 'There is no open invoice to approve.';
     $code = ahgNewBuyerCode();
     $pdo->prepare("UPDATE preauction_invoices SET status = 'approved', buyer_code = ?, date_signed = CURDATE() WHERE id = ?")->execute([$code, $inv['id']]);
+    $sent = null;
     if ($inv['buyer_email']) {
-        sendBuyerCodeEmail(['buyer_name' => $inv['buyer_name'], 'buyer_email' => $inv['buyer_email'], 'buyer_code' => $code,
+        // The admin just confirmed the funds, so the Buyer Code goes out now (not via the Outbox).
+        $sent = sendBuyerCodeEmail(['buyer_name' => $inv['buyer_name'], 'buyer_email' => $inv['buyer_email'], 'buyer_code' => $code,
             'invoice_number' => $inv['invoice_number'], 'vehicle_description' => $inv['vehicle_description'],
             'commitment_fee' => $inv['commitment_fee_amount'], 'outstanding' => $inv['outstanding_amount'],
             'total_price' => $inv['total_price'], 'admin_note' => $note]);
     }
     $app = paSync($app);
-    finLog($app, 'Approved — Buyer Code emailed', $by);
+    finLog($app, $sent ? 'Approved — Buyer Code ' . $code . ' emailed to the client' : 'Approved — Buyer Code ' . $code . ' (email NOT sent)', $by);
+    if ($sent !== null) finRecordMail($app, 'Buyer Code ' . $code, $sent);
+    if ($sent === false) return 'Approved and the Buyer Code is ' . $code . ', but the email could not be sent. Check the mail settings, then send the code to the client yourself.';
     return '';
 }
 
@@ -1017,7 +1021,8 @@ function paReviewDecline(array &$app, string $institution, int $percent, string 
     $letter = paCommitmentDeclinedFile($app);
     $full = $f['percent'] >= 100;
     $R = fn($n) => formatRand((float)$n);
-    $ok = finMailClient($app, 'About your pre-auction commitment',
+    // Sent at once (not via the Outbox): the admin chose this after checking the payment.
+    $ok = outboxSendNow(fn() => finMailClient($app, 'About your pre-auction commitment',
         '<p>Thank you for your commitment payment of <strong>' . e($R($f['paid'])) . '</strong> for the <strong>' . e($app['vehicle'])
         . '</strong>. It has been received and is safe and recorded in your name.</p>'
         . '<p>We are sorry to let you know that we are unable to accept this commitment: the vehicle is sold on behalf of <strong>' . e($institution)
@@ -1034,8 +1039,9 @@ function paReviewDecline(array &$app, string $institution, int $percent, string 
         . '<p>Choose on your request page with the button below. The vehicle stays reserved in your name while you decide.</p>'
         . ($letter ? '<p>Our letter with the details is attached.</p>' : '')
         . '<p style="font-size:13px;color:#666;">Pay only into the account on your official invoice. Our banking details never change by email, SMS or WhatsApp.</p>',
-        'Choose on My Request Page', 'review', 'commitment_declined', $letter ? [$letter => 'AHG Commitment Declined Letter ' . finRef($app) . '.pdf'] : []);
+        'Choose on My Request Page', 'review', 'commitment_declined', $letter ? [$letter => 'AHG Commitment Declined Letter ' . finRef($app) . '.pdf'] : []));
     finRecordMail($app, 'Commitment declined letter', $ok);
+    if (!$ok) return 'Saved, but the Commitment Declined email could not be sent. Check the mail settings and contact the client.';
     return '';
 }
 
@@ -1109,13 +1115,17 @@ function paDecline(array &$app, string $reason, string $by, array $reasons = [])
         if ($words === '') return 'Tick a reason or write one — it goes to the buyer in the Letter of Decline.';
         $pdo->prepare("UPDATE preauction_invoices SET status = 'declined', declination_reason = ? WHERE id = ?")->execute([$words, $inv['id']]);
         $letter = paDeclineLetterFile($app, $reasons, $reason, true);
+        $sent = null;
         if ($inv['buyer_email']) {
-            sendDeclinationEmail(['buyer_name' => $inv['buyer_name'], 'buyer_email' => $inv['buyer_email'],
+            // Sent at once: the admin chose to decline after checking the payment (apology email + Letter of Decline PDF).
+            $sent = sendDeclinationEmail(['buyer_name' => $inv['buyer_name'], 'buyer_email' => $inv['buyer_email'],
                 'invoice_number' => $inv['invoice_number'], 'vehicle_description' => $inv['vehicle_description'], 'reason' => $words,
                 'attach' => $letter ? [$letter => 'AHG Letter of Decline ' . finRef($app) . '.pdf'] : []]);
         }
         $app = paSync($app);
         $app['details']['declined'] = ['at' => date('Y-m-d H:i:s'), 'reason' => $reason, 'reasons' => $reasons, 'by' => $by, 'letter' => $letter !== ''];
+        if ($sent !== null) finRecordMail($app, 'Decline email with the Letter of Decline', $sent);
+        if ($sent === false) return 'Declined, but the email could not be sent. Check the mail settings and contact the client.';
         return '';
     }
     $letter = paDeclineLetterFile($app, $reasons, $reason, false);

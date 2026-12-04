@@ -221,7 +221,7 @@ switch ($action) {
                 ]);
             }
 
-            ok(['message' => 'Invoice declined. The notice to the buyer is in the Outbox (Finance & Pre-Auction) for approval.']);
+            ok(['message' => 'Invoice declined. The apology email and decline notice have been sent to the buyer.']);
         } catch (PDOException $e) {
             error_log('AHG Invoice Decline Error: ' . $e->getMessage());
             fail('Database error during declination.');

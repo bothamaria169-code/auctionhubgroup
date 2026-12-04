@@ -148,16 +148,16 @@ switch ($action) {
     case 'pa_approve':
         $err = $isFin ? 'Not a pre-auction request.'
              : (empty($_POST['funds_reflected']) ? 'Tick "The funds have reflected in our bank account" first — the Buyer Code is only issued once the money is in.' : paApproveInvoice($app, $note, $by));
-        $done = 'Approved — vehicle Presold, Buyer Code ' . ($app['buyer_code'] ?? '') . '. The Buyer Code email is in the Outbox for approval.';
+        $done = 'Approved — vehicle Presold, Buyer Code ' . ($app['buyer_code'] ?? '') . '. The Buyer Code email has been sent to the client.';
         break;
     case 'pa_review_decline':
         $err = $isFin ? 'Not a pre-auction request.' : paReviewDecline($app, (string)($_POST['institution'] ?? ''), (int)($_POST['percent'] ?? 0), $note, $by);
-        $done = 'Commitment Declined letter is in the Outbox — check it and press Send. The vehicle stays reserved while the client decides.';
+        $done = 'The apology email and Commitment Declined letter have been sent to the client. The vehicle stays reserved while they decide.';
         break;
     case 'pa_review_topup':
         $err = $isFin ? 'Not a pre-auction request.'
              : (empty($_POST['funds_reflected']) ? 'Tick "The funds have reflected in our bank account" first.' : paReviewTopupPaid($app, $note, $by));
-        $done = 'Top-up received — approved. The Buyer Code email is in the Outbox for approval.';
+        $done = 'Top-up received — approved. The Buyer Code email has been sent to the client.';
         break;
     case 'pa_review_refund':
         $err = $isFin ? 'Not a pre-auction request.' : paReviewRefund($app, $note, $by);
@@ -181,8 +181,10 @@ switch ($action) {
                 $done = 'Declined. Nothing has been emailed yet — check the decline letter, then put it in the Outbox.';
             }
         } else {
+            $paHadInv = (bool)paInvoiceRow($app);
             $err = paDecline($app, $note, $by, $reasons);
-            $done = 'Declined — the notice and the Letter of Decline (PDF) are in the Outbox for approval.';
+            $done = $paHadInv ? 'Declined — the apology email and the Letter of Decline (PDF) have been sent to the client.'
+                              : 'Declined — the notice and the Letter of Decline (PDF) are in the Outbox for approval.';
         }
         break;
     case 'propose_deposit':
