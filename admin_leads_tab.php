@@ -6,14 +6,22 @@
 // Log call, the call script, and their stage. Styles: style.css (.ld-*)
 // ============================================================
 require_once __DIR__ . '/leads_helper.php';
+require_once __DIR__ . '/lead_cleanup_helper.php';
 
-$ldDays   = in_array((int)($_GET['days'] ?? 30), [7, 30, 90, 365], true) ? (int)($_GET['days'] ?? 30) : 30;
-$ldPeople = leadPeople($ldDays);
+// Date filter (Today, Yesterday, This week, This month, Last month, rolling periods, custom) and sort order
+$ldRange = leadRangeFromRequest($_GET, '30', LEAD_RANGES_LEADS);
 // Desk: registration, finance, pre-auction or general enquiries, worked separately
 $ldTopic = isset(LEAD_TOPICS[$_GET['topic'] ?? '']) ? $_GET['topic'] : '';
+// Load enough history for every range count, then keep the chosen range.
+$ldEvery = leadPeople(0, leadRangeEarliest($ldRange));
+$ldInRange = fn($p) => $p['at'] >= $ldRange['start'] && $p['at'] < $ldRange['end'];
+$ldAll = $ldTopic !== '' ? array_values(array_filter($ldEvery, fn($p) => $p['topic'] === $ldTopic)) : $ldEvery;
+$ldRangeCounts = leadRangeCounts(array_column($ldAll, 'at'), $ldRange);
+$ldPeople = array_values(array_filter($ldAll, $ldInRange));
+if ($ldRange['sort'] === 'oldest') $ldPeople = array_reverse($ldPeople);
 $ldTopicCounts = array_fill_keys(array_keys(LEAD_TOPICS), 0);
-foreach ($ldPeople as $p) $ldTopicCounts[$p['topic']]++;
-if ($ldTopic !== '') $ldPeople = array_values(array_filter($ldPeople, fn($p) => $p['topic'] === $ldTopic));
+foreach (array_filter($ldEvery, $ldInRange) as $p) $ldTopicCounts[$p['topic']]++;
+$ldBase = 'tab=leads' . ($ldTopic !== '' ? '&topic=' . $ldTopic : '');
 $ldStageCounts = array_fill_keys(array_keys(LEAD_STAGES), 0);
 $ldTypeCounts  = array_fill_keys(array_keys(LEAD_TYPES), 0);
 $ldDue = 0;
@@ -47,7 +55,7 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
   </div>
   <div class="ld-head-actions">
     <a class="btn btn-sm btn-outline" href="?tab=templates"><i class="fas fa-pen-to-square"></i> Templates</a>
-    <a class="btn btn-sm btn-outline" href="leads_api.php?action=export&days=<?= $ldDays ?>"><i class="fas fa-file-csv"></i> Export CSV</a>
+    <a class="btn btn-sm btn-outline" href="leads_api.php?action=export&amp;<?= e(leadRangeQuery($ldRange, ['topic' => $ldTopic ?: null])) ?>"><i class="fas fa-file-csv"></i> Export CSV</a>
   </div>
 </div>
 
@@ -58,6 +66,7 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
 </nav>
 <?php endif; ?>
 <div class="ld-toolbar card">
+  <?= leadRangeBarHtml($ldRange, $ldRangeCounts, $ldBase, 'ld') ?>
   <div class="ld-chips" role="tablist" aria-label="Filter by stage">
     <button type="button" class="ld-chip active" data-stage="open">To do <b><?= $ldStageCounts['new'] + $ldStageCounts['contacted'] + $ldStageCounts['called'] ?></b></button>
     <?php foreach (LEAD_STAGES as $k => $label): ?>
@@ -68,7 +77,7 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
   </div>
   <div class="ld-filters">
     <input type="search" id="ldSearch" class="form-control" placeholder="Search name, phone, email, vehicle…" aria-label="Search leads">
-    <select class="form-control" aria-label="Desk" onchange="location.href='?tab=leads&days=<?= $ldDays ?>&topic='+this.value">
+    <select class="form-control" aria-label="Desk" onchange="location.href='?tab=leads&<?= e(leadRangeQuery($ldRange)) ?>&topic='+this.value">
       <option value="">All desks (<?= array_sum($ldTopicCounts) ?>)</option>
       <?php foreach (LEAD_TOPICS as $k => $l): ?>
         <option value="<?= $k ?>"<?= $k === $ldTopic ? ' selected' : '' ?>><?= $l ?> (<?= $ldTopicCounts[$k] ?>)</option>
@@ -80,24 +89,35 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
         <option value="<?= $k ?>"><?= $label ?> (<?= $ldTypeCounts[$k] ?>)</option>
       <?php endforeach; ?>
     </select>
-    <select class="form-control" aria-label="Period" onchange="location.href='?tab=leads&topic=<?= $ldTopic ?>&days='+this.value">
-      <?php foreach ([7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days', 365 => 'Last year'] as $d => $l): ?>
-        <option value="<?= $d ?>"<?= $d === $ldDays ? ' selected' : '' ?>><?= $l ?></option>
-      <?php endforeach; ?>
-    </select>
   </div>
+  <p class="lr-summary"><strong><?= count($ldPeople) ?></strong> <?= count($ldPeople) === 1 ? 'person' : 'people' ?> · <?= e($ldRange['label']) ?> · <?= $ldRange['sort'] === 'oldest' ? 'oldest first' : 'newest first' ?></p>
 </div>
+
+<?= leadCleanupPanelHtml('enquiries', $ldTopic !== '' ? strtolower(LEAD_TOPICS[$ldTopic]) . ' enquiries' : 'website enquiries',
+    'Only website enquiries are deleted (Contact page, vehicle enquiries, finance and pre-auction enquiries'
+    . ($ldTopic !== '' ? ', on this desk only' : '') . '). Sign-ups, banking requests, saved searches, newsletter sign-ups and field leads are kept, because they belong to the client account or the worker\'s daily log. Anyone linked to an invoice, commitment fee or payment is skipped.') ?>
 
 <?php if (!$ldPeople): ?>
   <div class="card ld-empty">
     <i class="fas fa-inbox"></i>
-    <p><strong>No leads in this period yet.</strong><br>Enquiries from the Contact page and the “Ask about this vehicle” form on every lot, new sign-ups, banking requests, saved searches and newsletter sign-ups all land here.</p>
+    <p><strong>No leads in this period.</strong><br>Enquiries from the Contact page and the “Ask about this vehicle” form on every lot, new sign-ups, banking requests, saved searches and newsletter sign-ups all land here.</p>
   </div>
 <?php endif; ?>
 
-<div class="ld-list" id="ldList">
-<?php foreach ($ldPeople as $p):
+<div id="ldList">
+<?php $ldDay = null; foreach ($ldPeople as $p):
+    $pDay = date('Y-m-d', strtotime($p['at']));
+    if ($pDay !== $ldDay):
+        if ($ldDay !== null) echo '</div></section>';
+        $ldDay = $pDay;
+        $dayN = count(array_filter($ldPeople, fn($x) => date('Y-m-d', strtotime($x['at'])) === $pDay)); ?>
+  <section class="ld-day" data-day="<?= $pDay ?>">
+    <h2 class="ld-day-head"><?= e(leadDayHeading($p['at'])) ?> <span class="ld-day-n"><?= $dayN ?></span></h2>
+    <div class="ld-list">
+<?php endif;
     [$typeLabel, $typeIcon] = LEAD_TYPES[$p['type']];
+    $ldCanDelete = $p['enquiry_ids'] && !leadIsProtected($p['email'], $p['phone']);
+    $ldIds = implode(',', $p['enquiry_ids']);
     $due = $p['call_back_at'] && $p['call_back_at'] <= $today && !in_array($p['stage'], ['won', 'lost'], true);
     $hay = strtolower(implode(' ', [$p['name'], $p['email'], $p['phone'], $p['detail'], $p['vehicle'], $p['note']]));
     $hist = $ldHistory[$p['key']] ?? [];
@@ -106,10 +126,10 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
            data-type="<?= $p['type'] ?>" data-due="<?= $due ? 1 : 0 ?>" data-hay="<?= e($hay) ?>">
     <header class="ld-card-head">
       <div class="ld-who">
-        <h3 class="ld-name"><?= e($p['name']) ?><?php if ($p['is_new']): ?> <span class="ld-new">NEW</span><?php endif; ?></h3>
+        <h3 class="ld-name"><?php if ($ldCanDelete): ?><input type="checkbox" class="lc-check" value="<?= e($ldIds) ?>" aria-label="Select <?= e($p['name']) ?>"> <?php endif; ?><?= e($p['name']) ?><?php if ($p['is_new']): ?> <span class="ld-new">NEW</span><?php endif; ?></h3>
         <div class="ld-meta">
           <span class="ld-type ld-type-<?= $p['type'] ?>"><i class="fas <?= $typeIcon ?>"></i> <?= $typeLabel ?></span>
-          <span title="<?= e(date('d M Y H:i', strtotime($p['at']))) ?>"><?= leadTimeAgo($p['at']) ?></span>
+          <span class="ld-when"><i class="far fa-clock"></i> <?= e(leadDateTime($p['at'])) ?> (<?= leadTimeAgo($p['at']) ?>)</span>
           <?php if ($p['bidder_status'] === 'verified_bidder'): ?><span class="ld-badge-ok"><i class="fas fa-check"></i> Verified bidder</span><?php endif; ?>
         </div>
       </div>
@@ -173,7 +193,13 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
       <?php if ($p['user_id']): ?>
         <a class="ld-btn" href="?tab=users&usearch=<?= urlencode((string)($p['email'] ?: $p['phone'])) ?>"><i class="fas fa-user"></i><span>Account</span></a>
       <?php endif; ?>
+      <?php if ($ldCanDelete): ?>
+        <button type="button" class="ld-btn ld-btn-del" data-lc-delete="<?= e($ldIds) ?>" title="Delete this person's website <?= count($p['enquiry_ids']) === 1 ? 'enquiry' : 'enquiries' ?>"><i class="fas fa-trash-can"></i><span>Delete</span></button>
+      <?php endif; ?>
     </div>
+    <?php if ($p['enquiry_ids'] && !$ldCanDelete): ?>
+      <p class="ld-keep"><i class="fas fa-lock"></i> Cannot be deleted: linked to an invoice, commitment fee or payment.</p>
+    <?php endif; ?>
 
     <details class="ld-script">
       <summary><i class="fas fa-headset"></i> Call script — <?= e($ldScripts[$p['type']]['title']) ?></summary>
@@ -184,7 +210,7 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
       </ol>
     </details>
   </article>
-<?php endforeach; ?>
+<?php endforeach; if ($ldDay !== null) echo '</div></section>'; ?>
 </div>
 <p class="ld-none text-muted" id="ldNone" hidden>No leads match this filter.</p>
 
@@ -374,6 +400,12 @@ async function ldBankDecide(id, act, name) {
         && (!type || c.dataset.type === type) && (!q || c.dataset.hay.indexOf(q) > -1);
       c.hidden = !ok; if (ok) shown++;
     });
+    // Hide a date heading when none of its cards match, and show how many do
+    document.querySelectorAll('.ld-day').forEach(function (sec) {
+      var n = sec.querySelectorAll('.ld-card:not([hidden])').length;
+      sec.hidden = n === 0; sec.querySelector('.ld-day-n').textContent = n;
+    });
+    if (window.lcRefresh) window.lcRefresh();
     $('ldNone').hidden = shown > 0 || !document.querySelector('.ld-card');
   }
   document.querySelectorAll('.ld-chip').forEach(function (b) {
@@ -387,3 +419,4 @@ async function ldBankDecide(id, act, name) {
   apply();
 })();
 </script>
+<?= leadCleanupScript(['what' => 'enquiries', 'topic' => $ldTopic]) ?>
