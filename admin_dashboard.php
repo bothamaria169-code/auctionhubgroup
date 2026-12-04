@@ -236,6 +236,9 @@ function describeAdminActivity(string $action, ?string $detailsJson): string {
             return 'Took ' . (int)($d['added'] ?? 0) . ' vehicle(s) from ' . ($d['source'] ?? 'a stock list') . ' as drafts';
         case 'stock_publish':
             return 'Published draft as ' . (($d['mode'] ?? '') === 'sold' ? 'a past sale' : 'an upcoming lot') . ' (' . (int)($d['photos'] ?? 0) . ' photos)';
+        case 'leads_deleted':
+        case 'applications_deleted':
+            return (string)($d['text'] ?? 'Deleted old enquiries');
         case 'floor_bidder':
             return (!empty($d['created']) ? 'Added floor bidder ' : 'Edited floor bidder ') . ($d['name'] ?? '')
                  . (!empty($d['bidder_number']) ? ' (' . $d['bidder_number'] . ')' : '');

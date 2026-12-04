@@ -15,6 +15,7 @@
 // Actions post to applications_api.php.
 // ============================================================
 require_once __DIR__ . '/finance_helper.php';
+require_once __DIR__ . '/lead_cleanup_helper.php';
 ahgSchemaReady();
 
 $faView = $_GET['view'] ?? 'todo';
@@ -24,6 +25,9 @@ $faCsrf = e(finCsrfToken());
 $faOne  = !empty($_GET['app']) ? finGet((int)$_GET['app']) : null;
 $faOpen = ['review', 'quoted', 'chosen', 'invoiced', 'approved', 'requested', 'pop_uploaded', 'expired', 'paid'];
 $faTodo = ['review', 'chosen', 'requested', 'pop_uploaded', 'expired'];
+// Date filter on the date the application came in. All dates by default, so no open application is hidden.
+$faRange = leadRangeFromRequest($_GET, 'all');
+$faRangeCounts = [];
 
 $faRows = [];
 $faCounts = array_fill_keys(['todo', 'open', 'finance', 'preauction', 'done'], 0);
@@ -42,7 +46,13 @@ try {
     if ($faView === 'open')   $where[] = "status IN ('" . implode("','", $faOpen) . "')";
     if ($faView === 'closed') $where[] = "status NOT IN ('" . implode("','", $faOpen) . "')";
     if ($faQ !== '') { $where[] = '(name LIKE ? OR email LIKE ? OR phone LIKE ? OR vehicle LIKE ? OR buyer_code = ? OR id = ?)'; array_push($args, "%$faQ%", "%$faQ%", "%$faQ%", "%$faQ%", $faQ, (int)preg_replace('/\D/', '', $faQ)); }
-    $st = $pdo->prepare("SELECT * FROM client_applications" . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . " ORDER BY updated_at DESC LIMIT 300");
+    // Count per date range for the same type, view and search
+    $st = $pdo->prepare("SELECT created_at FROM client_applications" . ($where ? ' WHERE ' . implode(' AND ', $where) : ''));
+    $st->execute($args);
+    $faRangeCounts = leadRangeCounts($st->fetchAll(PDO::FETCH_COLUMN), $faRange);
+    $where[] = 'created_at >= ? AND created_at < ?'; array_push($args, $faRange['start'], $faRange['end']);
+    $st = $pdo->prepare("SELECT * FROM client_applications WHERE " . implode(' AND ', $where)
+        . " ORDER BY created_at " . ($faRange['sort'] === 'oldest' ? 'ASC' : 'DESC') . ", id " . ($faRange['sort'] === 'oldest' ? 'ASC' : 'DESC') . " LIMIT 300");
     $st->execute($args);
     $faRows = array_map('finDecode', $st->fetchAll());
 } catch (Throwable $e) { error_log('[AHG applications tab] ' . $e->getMessage()); }
@@ -115,6 +125,11 @@ $faForm = fn(int $id, string $action, string $inner, string $btn, string $cls = 
 .fa2-reasons { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.3rem .9rem; margin:.4rem 0 .6rem; }
 .fa2-reasons label { display:flex; gap:.4rem; align-items:flex-start; font-size:.82rem; font-weight:600; color:#334; }
 .fa2-letter { width:100%; min-height:380px; font-size:.86rem; line-height:1.55; }
+.fa2-range { display:grid; gap:.5rem; padding:0 1.25rem 1rem; }
+.fa2-table tr.fa2-day td { background:#f1f5f9; color:#003f73; font-weight:700; font-size:.85rem; padding:.5rem 1rem; cursor:default; }
+.fa2-table tr.fa2-day:hover td { background:#f1f5f9; }
+.fa2-sel { width:36px; }
+.fa2-del { color:#a31515; border-color:#f0c2c2; }
 </style>
 
 <?php if ($faKind !== ''):
@@ -511,31 +526,49 @@ $faForm = fn(int $id, string $action, string $inner, string $btn, string $cls = 
     <div class="fa2-filters">
       <?php $faKindLinks = ['' => 'All types', 'finance' => 'Finance' . ($faKindTodo['finance'] ? ' (' . $faKindTodo['finance'] . ' to action)' : ''), 'preauction' => 'Pre-auction' . ($faKindTodo['preauction'] ? ' (' . $faKindTodo['preauction'] . ' to action)' : '')];
       foreach ($faKindLinks as $k => $l): ?>
-        <a class="chip<?= $faKind === $k ? ' on' : '' ?>" href="?tab=applications&amp;view=<?= e($faView) ?>&amp;kind=<?= e($k) ?>"><?= $l ?></a>
+        <a class="chip<?= $faKind === $k ? ' on' : '' ?>" href="?tab=applications&amp;view=<?= e($faView) ?>&amp;kind=<?= e($k) ?>&amp;<?= e(leadRangeQuery($faRange)) ?>"><?= $l ?></a>
       <?php endforeach; ?>
       <span style="width:1px;background:#d0dce8;align-self:stretch"></span>
       <?php foreach (['todo' => 'Waiting on us', 'open' => 'Open', 'closed' => 'Closed', 'all' => 'All'] as $k => $l): ?>
-        <a class="chip<?= $faView === $k ? ' on' : '' ?>" href="?tab=applications&amp;view=<?= $k ?>&amp;kind=<?= e($faKind) ?>"><?= $l ?></a>
+        <a class="chip<?= $faView === $k ? ' on' : '' ?>" href="?tab=applications&amp;view=<?= $k ?>&amp;kind=<?= e($faKind) ?>&amp;<?= e(leadRangeQuery($faRange)) ?>"><?= $l ?></a>
       <?php endforeach; ?>
       <form method="get" style="display:flex;gap:.5rem;margin-left:auto;flex:1;min-width:240px;max-width:420px"><input type="hidden" name="tab" value="applications"><input type="hidden" name="view" value="all">
+        <?php parse_str(leadRangeQuery($faRange), $faRangeVars); foreach ($faRangeVars as $rk => $rv): ?><input type="hidden" name="<?= e($rk) ?>" value="<?= e($rv) ?>"><?php endforeach; ?>
         <input class="form-control" name="q" value="<?= e($faQ) ?>" placeholder="Name, phone, email, vehicle, Buyer Code…"><button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-search"></i></button></form>
+    </div>
+    <div class="fa2-range">
+      <?= leadRangeBarHtml($faRange, $faRangeCounts, 'tab=applications&view=' . rawurlencode((string)$faView) . '&kind=' . $faKind . ($faQ !== '' ? '&q=' . rawurlencode($faQ) : ''), 'fa') ?>
+      <p class="lr-summary"><strong><?= count($faRows) ?></strong> application<?= count($faRows) === 1 ? '' : 's' ?> received · <?= e($faRange['label']) ?> · <?= $faRange['sort'] === 'oldest' ? 'oldest first' : 'newest first' ?></p>
     </div>
     <?php if (!$faRows): ?>
       <div style="padding:3rem;text-align:center;color:#888;"><i class="fas fa-inbox" style="font-size:2.5rem;margin-bottom:1rem;display:block;opacity:.4;"></i>Nothing here. Applications come from <a href="<?= APP_URL ?>/finance_apply.php" target="_blank">Apply for Finance</a> and <a href="<?= APP_URL ?>/preauction_request.php" target="_blank">Pre-Auction Purchase</a> (also on every vehicle without bids).</div>
     <?php else: ?>
     <div style="overflow-x:auto"><table class="fa2-table">
-      <thead><tr><th>Ref</th><th>Client</th><th>Vehicle</th><th>Figures</th><th>Status</th><th>Updated</th></tr></thead><tbody>
-      <?php foreach ($faRows as $a): ?>
+      <thead><tr><th class="fa2-sel"><span class="sr-only">Select</span></th><th>Ref</th><th>Client</th><th>Vehicle</th><th>Figures</th><th>Status</th><th>Received</th><th><span class="sr-only">Delete</span></th></tr></thead><tbody>
+      <?php $faDay = null; foreach ($faRows as $a):
+          $faCanDelete = !leadAppIsProtected($a);
+          $aDay = date('Y-m-d', strtotime($a['created_at']));
+          if ($aDay !== $faDay): $faDay = $aDay; $faDayN = count(array_filter($faRows, fn($x) => date('Y-m-d', strtotime($x['created_at'])) === $aDay)); ?>
+        <tr class="fa2-day"><td colspan="8"><?= e(leadDayHeading($a['created_at'])) ?> <span class="ld-day-n"><?= $faDayN ?></span></td></tr>
+      <?php endif; ?>
         <tr onclick="location.href='?tab=applications&amp;app=<?= (int)$a['id'] ?>'">
+          <td class="fa2-sel" onclick="event.stopPropagation()"><?php if ($faCanDelete): ?><input type="checkbox" class="lc-check" value="<?= (int)$a['id'] ?>" aria-label="Select <?= e(finRef($a)) ?>"><?php else: ?><i class="fas fa-lock text-muted" title="Linked to an invoice, commitment fee, payment or uploaded documents. It cannot be deleted."></i><?php endif; ?></td>
           <td><a href="?tab=applications&amp;app=<?= (int)$a['id'] ?>"><strong><?= e(finRef($a)) ?></strong></a><br><small class="text-muted"><?= $a['kind'] === 'finance' ? 'Finance' : 'Pre-auction' ?></small></td>
           <td><strong><?= e($a['name']) ?></strong><br><small class="text-muted"><?= e($a['phone']) ?></small></td>
           <td><?= e($a['vehicle']) ?><br><small class="text-muted"><?= formatRand((float)$a['price']) ?></small></td>
           <td><?= $a['kind'] === 'finance' ? 'Deposit ' . formatRand((float)$a['amount']) . ($a['months'] ? '<br><small class="text-muted">' . (int)$a['months'] . ' months</small>' : '') . (isset($a['details']['assessment']['score']) ? '<br><small style="font-weight:700;color:' . finGradeColour($a['details']['assessment']['grade']) . '">Score ' . (int)$a['details']['assessment']['score'] . ' · ' . ($a['details']['assessment']['grade'] === 'R' ? 'referred' : 'grade ' . e($a['details']['assessment']['grade'])) . '</small>' : '') : (paPercent($a) > 0 ? paPercent($a) . '% = ' . formatRand(paCommitment($a)) : '<small class="text-muted">Fee to set</small>') ?></td>
           <td><?= finBadge($a) ?><?= $a['buyer_code'] ? '<br><small class="text-muted">' . e($a['buyer_code']) . '</small>' : '' ?></td>
-          <td><small class="text-muted"><?= safeDate('d M H:i', $a['updated_at']) ?></small></td>
+          <td style="white-space:nowrap"><?= e(leadDateTime($a['created_at'])) ?><br><small class="text-muted">Updated <?= safeDate('d M H:i', $a['updated_at']) ?></small></td>
+          <td onclick="event.stopPropagation()"><?php if ($faCanDelete): ?><button type="button" class="btn btn-sm btn-outline fa2-del" data-lc-delete="<?= (int)$a['id'] ?>" title="Delete this application"><i class="fas fa-trash-can"></i><span class="sr-only">Delete</span></button><?php endif; ?></td>
         </tr>
       <?php endforeach; ?>
     </tbody></table></div>
     <?php endif; ?>
   </div>
+  <div style="margin-top:1rem">
+  <?= leadCleanupPanelHtml('applications', $faKind === 'finance' ? 'finance applications' : ($faKind === 'preauction' ? 'pre-auction applications' : 'applications'),
+      'Only applications with no invoice, commitment fee, payment, Buyer Code or uploaded documents can be deleted'
+      . ($faKind !== '' ? ', of this type only' : '') . '. Emails held in the Outbox for a deleted application are removed with it. All others are skipped.') ?>
+  </div>
+  <?= leadCleanupScript(['what' => 'applications', 'kind' => $faKind]) ?>
 <?php endif; ?>

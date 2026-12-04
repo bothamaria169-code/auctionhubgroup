@@ -166,6 +166,22 @@ const AHG_SCHEMA_TABLES = [
             created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_lm_lead (lead_key, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    // Enquiries and applications deleted from the admin (lead_cleanup_helper.php). No name, email
+    // or phone: only what is needed to keep Google Ads / GA4 attribution and an audit trail.
+    'lead_deletions' => "
+        CREATE TABLE IF NOT EXISTS lead_deletions (
+            id              INT AUTO_INCREMENT PRIMARY KEY,
+            source          VARCHAR(20)   NOT NULL,
+            source_id       INT           NOT NULL,
+            lead_type       VARCHAR(20)   NULL,
+            source_page     VARCHAR(255)  NULL,
+            attribution     TEXT          NULL,
+            lead_created_at DATETIME      NULL,
+            deleted_by      VARCHAR(150)  NULL,
+            deleted_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_ld_source (source, source_id),
+            INDEX idx_ld_created (lead_created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     // Finance applications and pre-auction (Buy Now) requests — finance_helper.php.
     // One row per application; the steps, quotation, documents and letters live in `details` (JSON).
     'client_applications' => "

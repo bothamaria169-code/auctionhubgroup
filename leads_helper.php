@@ -235,9 +235,9 @@ function leadEntries(string $since): array {
  * Each row: key, type, at, name, email, phone, wa, detail, also[], stage, outcome, note,
  * call_back_at, emailed_at, called_at, calls, vehicle, criteria, user_id, registered.
  */
-function leadPeople(int $days = 30): array {
+function leadPeople(int $days = 30, ?string $since = null): array {
     global $pdo;
-    $since = date('Y-m-d H:i:s', strtotime('-' . max(1, $days) . ' days'));
+    $since = $since ?? date('Y-m-d H:i:s', strtotime('-' . max(1, $days) . ' days'));
     $entries = leadEntries($since);
 
     // Union-find style grouping: an entry joins a person by email OR phone.
@@ -322,6 +322,8 @@ function leadPeople(int $days = 30): array {
             'emailed_at'   => $s['emailed_at'] ?? null,
             'called_at'    => $s['called_at'] ?? null,
             'calls'        => (int)($s['calls'] ?? 0),
+            // Website enquiries in this card: the only entries Admin → Leads can delete
+            'enquiry_ids'  => array_values(array_map(fn($e) => $e['id'], array_filter($items, fn($e) => $e['type'] === 'enquiry'))),
         ];
     }
     usort($people, fn($a, $b) => strcmp($b['at'], $a['at']));
