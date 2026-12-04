@@ -59,7 +59,7 @@ try {
 
     $stmtVeh = $pdo->prepare("
         SELECT a.id, a.item_name, a.year, a.mileage, a.fuel_type, a.transmission,
-               a.image_url, a.final_price, a.sold_date, a.is_sold,
+               a.final_price, a.sold_date, a.is_sold,
                m.name AS make_name
         FROM auctions a
         LEFT JOIN makes m ON m.id = a.make_id
@@ -70,23 +70,6 @@ try {
     $stmtVeh->execute(array_merge($params, [$perPage, $offset]));
     $vehicles = $stmtVeh->fetchAll();
 
-    // Photo galleries for this page's lots (main photo first, no duplicates)
-    if ($vehicles) {
-        $ids = array_column($vehicles, 'id');
-        $g = $pdo->prepare("
-            SELECT auction_id, file_path FROM auction_gallery
-            WHERE auction_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ") AND file_path <> ''
-            ORDER BY auction_id, is_primary DESC, sort_order, id
-        ");
-        $g->execute($ids);
-        $byLot = [];
-        foreach ($g->fetchAll() as $row) $byLot[$row['auction_id']][] = $row['file_path'];
-        foreach ($vehicles as &$veh) {
-            $all = array_values(array_unique(array_filter(array_merge([$veh['image_url']], $byLot[$veh['id']] ?? []))));
-            $veh['gallery'] = array_map(fn($u) => ['full' => cldImg($u, CLD_LARGE), 'thumb' => cldImg($u, CLD_THUMB)], $all);
-        }
-        unset($veh);
-    }
 } catch (Exception $e) {
     $vehicles   = [];
     $totalCount = 0;
@@ -94,11 +77,6 @@ try {
 
 $totalPages = max(1, (int)ceil($totalCount / $perPage));
 
-// Buyer handover stories (Admin → Website Content → Winner Videos):
-// shown in full above the list on page 1, and as a badge on their sold card.
-require_once __DIR__ . '/winner_stories.php';
-$stories      = ($page === 1 && !$search && !$filterMake && !$filterYear) ? wsStories(true) : [];
-$storyByLot   = wsByAuction(array_column($vehicles, 'id'));
 ?>
 
 <style>
@@ -147,9 +125,6 @@ $storyByLot   = wsByAuction(array_column($vehicles, 'id'));
     transition: transform .18s, box-shadow .18s;
 }
 .sv-card:hover { transform: translateY(-3px); box-shadow: 0 6px 24px rgba(0,0,0,.12); }
-.sv-card-img { aspect-ratio: 4 / 3; background: #eef2f7; position: relative; overflow: hidden; }
-.sv-card-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.sv-no-img { display: flex; align-items: center; justify-content: center; height: 100%; color: #b0bcc8; font-size: 2.5rem; }
 .sv-sold-badge {
     position: absolute; top: .6rem; left: .6rem;
     background: #7b1818; color: #fff;
@@ -181,49 +156,16 @@ $storyByLot   = wsByAuction(array_column($vehicles, 'id'));
 
 @media (max-width: 600px) {
     .sv-grid { grid-template-columns: 1fr 1fr; gap: .75rem; }
-    .sv-card-img { aspect-ratio: 4 / 3; }
     .sv-card-body { padding: .75rem; }
     .sv-card-price { font-size: 1.15rem; }
 }
 @media (max-width: 400px) {
     .sv-grid { grid-template-columns: 1fr; }
 }
-.sv-gallery-btn { display: block; width: 100%; border: 0; padding: 0; cursor: zoom-in; font: inherit; }
-.sv-gallery-btn:focus-visible { outline: 3px solid #005DDB; outline-offset: -3px; }
-.sv-photo-count {
-    position: absolute; right: .55rem; bottom: .55rem; z-index: 4;
-    background: rgba(0,0,0,.65); color: #fff; font-size: .72rem; font-weight: 700;
-    padding: .2rem .55rem; border-radius: 12px;
-}
 a.sv-card-title { text-decoration: none; }
 a.sv-card-title:hover { text-decoration: underline; }
 .sv-admin-actions { display: flex; gap: .75rem; margin-top: .5rem; padding-top: .5rem; border-top: 1px dashed #d8e0ea; font-size: .76rem; }
 .sv-admin-actions a { color: #1565c0; font-weight: 600; text-decoration: none; }
-
-/* Photo lightbox */
-.sv-lightbox { position: fixed; inset: 0; z-index: 3000; background: rgba(5,12,25,.94); display: none; flex-direction: column; }
-.sv-lightbox.open { display: flex; }
-.sv-lb-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; color: #fff; }
-.sv-lb-title { font-weight: 700; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sv-lb-count { font-size: .82rem; opacity: .75; flex-shrink: 0; }
-.sv-lb-close, .sv-lb-nav {
-    background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 50%;
-    width: 44px; height: 44px; font-size: 1.1rem; cursor: pointer; flex-shrink: 0;
-}
-.sv-lb-close:hover, .sv-lb-nav:hover { background: rgba(255,255,255,.25); }
-.sv-lb-stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 0 3.75rem; }
-.sv-lb-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; user-select: none; }
-.sv-lb-nav { position: absolute; top: 50%; transform: translateY(-50%); }
-.sv-lb-prev { left: .75rem; }
-.sv-lb-next { right: .75rem; }
-.sv-lb-thumbs { display: flex; gap: .4rem; overflow-x: auto; padding: .75rem 1rem 1rem; justify-content: safe center; }
-.sv-lb-thumbs button { flex-shrink: 0; width: 72px; height: 50px; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; cursor: pointer; background: #223; opacity: .6; }
-.sv-lb-thumbs button.active { border-color: #fff; opacity: 1; }
-.sv-lb-thumbs img { width: 100%; height: 100%; object-fit: cover; }
-@media (max-width: 600px) {
-    .sv-lb-stage { padding: 0 .5rem; }
-    .sv-lb-nav { width: 38px; height: 38px; background: rgba(0,0,0,.45); }
-}
 </style>
 
 <!-- ── Hero ────────────────────────────────────────────────── -->
@@ -267,58 +209,6 @@ a.sv-card-title:hover { text-decoration: underline; }
 
 <!-- ── Vehicle Grid ─────────────────────────────────────────── -->
 <main class="container">
-    <?php if ($stories): ?>
-    <!-- ── From hammer to handover: buyer videos + photos ───── -->
-    <section class="ws-sold" id="driven-home" aria-labelledby="ws-sold-title">
-        <div class="ws-sold-head">
-            <span class="ws-kicker ws-kicker-light"><i class="fas fa-key" aria-hidden="true"></i> From hammer to handover</span>
-            <h2 id="ws-sold-title">Our Buyers, Their Keys</h2>
-            <p>Every vehicle here was won at an Auction Hub Group auction. Watch the handover, then browse the photos of the vehicle that went home.</p>
-        </div>
-        <?php foreach ($stories as $s): $sg = wsGallery($s); ?>
-        <article class="ws-story" id="ws-story-<?= (int)$s['id'] ?>">
-            <?= wsPlayer($s, 'ws-player-lg') ?>
-            <div class="ws-story-body">
-                <span class="ws-sold-chip"><i class="fas fa-circle-check" aria-hidden="true"></i> Sold<?= !empty($s['sold_date']) ? ' · ' . e(safeDate('d M Y', $s['sold_date'])) : '' ?></span>
-                <h3><?= e($s['label']) ?></h3>
-                <?php if (!empty($s['quote'])): ?>
-                <blockquote>&ldquo;<?= e($s['quote']) ?>&rdquo;<?php if ($s['buyer_name']): ?><cite>— <?= e($s['buyer_name']) ?><?= $s['buyer_town'] ? ', ' . e($s['buyer_town']) : '' ?></cite><?php endif; ?></blockquote>
-                <?php elseif ($s['buyer_name']): ?>
-                <p class="ws-buyer"><i class="fas fa-user-check" aria-hidden="true"></i> Driven home by <?= e($s['buyer_name']) ?><?= $s['buyer_town'] ? ' from ' . e($s['buyer_town']) : '' ?></p>
-                <?php else: ?>
-                <p class="ws-buyer"><i class="fas fa-handshake" aria-hidden="true"></i> Paid, signed and collected. Another winning bid driven home.</p>
-                <?php endif; ?>
-                <?php if (!empty($s['final_price']) && (float)$s['final_price'] > 0): ?>
-                <div class="ws-price"><small>Hammer price</small><?= formatRand((float)$s['final_price']) ?></div>
-                <?php endif; ?>
-
-                <?php if ($sg): ?>
-                <div class="ws-gallery">
-                    <?php foreach (array_slice($sg, 0, 5) as $n => $ph): ?>
-                    <button type="button" class="ws-gallery-tile sv-gallery-btn" data-start="<?= $n ?>"
-                            data-gallery="<?= e(json_encode($sg, JSON_UNESCAPED_SLASHES)) ?>"
-                            data-title="<?= e($s['label']) ?> — handover photos"
-                            aria-label="Open photo <?= $n + 1 ?> of <?= count($sg) ?>">
-                        <img src="<?= e($ph['thumb']) ?>" alt="" loading="lazy">
-                        <?php if ($n === 4 && count($sg) > 5): ?><span class="ws-gallery-more">+<?= count($sg) - 5 ?></span><?php endif; ?>
-                    </button>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
-
-                <div class="ws-story-links">
-                    <?php if ($s['auction_id'] && !empty($s['item_name'])): ?>
-                    <a href="auction.php?id=<?= (int)$s['auction_id'] ?>" class="btn btn-outline btn-sm">View the sold listing</a>
-                    <?php endif; ?>
-                    <a href="register-to-bid.php" class="btn btn-primary btn-sm"><i class="fas fa-key" aria-hidden="true"></i> Bid on your own</a>
-                </div>
-            </div>
-        </article>
-        <?php endforeach; ?>
-    </section>
-    <h2 class="ws-list-title">All sold vehicles</h2>
-    <?php endif; ?>
-
     <?php if (empty($vehicles)): ?>
         <div class="sv-empty">
             <i class="fas fa-tag"></i>
@@ -327,30 +217,7 @@ a.sv-card-title:hover { text-decoration: underline; }
     <?php else: ?>
         <div class="sv-grid">
             <?php foreach ($vehicles as $v): ?>
-            <?php $gallery = $v['gallery'] ?? []; ?>
             <div class="sv-card">
-                <?php if ($gallery): ?>
-                <button type="button" class="sv-card-img sv-gallery-btn"
-                        data-gallery="<?= e(json_encode($gallery, JSON_UNESCAPED_SLASHES)) ?>"
-                        data-title="<?= e($v['item_name']) ?>"
-                        aria-label="View <?= count($gallery) ?> photo<?= count($gallery) === 1 ? '' : 's' ?> of <?= e($v['item_name']) ?>">
-                    <img src="<?= e(cldImg($v['image_url'] ?: $gallery[0]['full'], CLD_CARD)) ?>" alt="<?= e($v['item_name']) ?>" loading="lazy"
-                         onerror="this.style.display='none'">
-                    <div class="sold-stamp"><span>Sold</span></div>
-                    <span class="sv-photo-count"><i class="fas fa-images" aria-hidden="true"></i> <?= count($gallery) ?></span>
-                </button>
-                <?php endif; ?>
-                <?php if (isset($storyByLot[$v['id']])): ?>
-                <a href="<?= $stories ? '' : 'sold_vehicles.php' ?>#ws-story-<?= (int)$storyByLot[$v['id']]['id'] ?>" class="ws-card-badge">
-                    <i class="fas fa-circle-play" aria-hidden="true"></i> Watch the handover
-                </a>
-                <?php endif; ?>
-                <?php if (!$gallery): ?>
-                <div class="sv-card-img">
-                    <div class="sv-no-img"><i class="fas fa-car"></i></div>
-                    <div class="sold-stamp"><span>Sold</span></div>
-                </div>
-                <?php endif; ?>
                 <div class="sv-card-body">
                     <a href="auction.php?id=<?= (int)$v['id'] ?>" class="sv-card-title"><?= e($v['item_name']) ?></a>
                     <div class="sv-card-meta">
@@ -399,91 +266,5 @@ a.sv-card-title:hover { text-decoration: underline; }
         <?php endif; ?>
     <?php endif; ?>
 </main>
-
-<!-- Photo lightbox (one for the page; filled from the clicked card) -->
-<div class="sv-lightbox" id="svLightbox" role="dialog" aria-modal="true" aria-label="Vehicle photos">
-    <div class="sv-lb-top">
-        <span class="sv-lb-title" id="svLbTitle"></span>
-        <span class="sv-lb-count" id="svLbCount"></span>
-        <button type="button" class="sv-lb-close" id="svLbClose" aria-label="Close photos"><i class="fas fa-xmark"></i></button>
-    </div>
-    <div class="sv-lb-stage" id="svLbStage">
-        <button type="button" class="sv-lb-nav sv-lb-prev" id="svLbPrev" aria-label="Previous photo"><i class="fas fa-chevron-left"></i></button>
-        <img id="svLbImg" alt="">
-        <button type="button" class="sv-lb-nav sv-lb-next" id="svLbNext" aria-label="Next photo"><i class="fas fa-chevron-right"></i></button>
-    </div>
-    <div class="sv-lb-thumbs" id="svLbThumbs"></div>
-</div>
-<script>
-(function () {
-    var box = document.getElementById('svLightbox');
-    if (!box) return;
-    var img = document.getElementById('svLbImg'), thumbs = document.getElementById('svLbThumbs');
-    var photos = [], idx = 0, title = '', opener = null;
-
-    function show(i) {
-        if (!photos.length) return;
-        idx = (i + photos.length) % photos.length;
-        img.src = photos[idx].full;
-        img.alt = title + ' — photo ' + (idx + 1);
-        document.getElementById('svLbCount').textContent = (idx + 1) + ' / ' + photos.length;
-        thumbs.querySelectorAll('button').forEach(function (b, n) {
-            b.classList.toggle('active', n === idx);
-            if (n === idx) b.scrollIntoView({block: 'nearest', inline: 'center'});
-        });
-        // Warm the next photo so arrowing feels instant
-        if (photos.length > 1) (new Image()).src = photos[(idx + 1) % photos.length].full;
-    }
-    function open(btn) {
-        try { photos = JSON.parse(btn.dataset.gallery || '[]'); } catch (e) { photos = []; }
-        if (!photos.length) return;
-        opener = btn;
-        title = btn.dataset.title || '';
-        document.getElementById('svLbTitle').textContent = title;
-        thumbs.innerHTML = photos.map(function (p, n) {
-            return '<button type="button" aria-label="Photo ' + (n + 1) + '"><img src="' + p.thumb.replace(/"/g, '&quot;') + '" alt="" loading="lazy"></button>';
-        }).join('');
-        thumbs.querySelectorAll('button').forEach(function (b, n) { b.addEventListener('click', function () { show(n); }); });
-        var multi = photos.length > 1;
-        document.getElementById('svLbPrev').hidden = !multi;
-        document.getElementById('svLbNext').hidden = !multi;
-        thumbs.hidden = !multi;
-        box.classList.add('open');
-        document.body.style.overflow = 'hidden';
-        show(parseInt(btn.dataset.start || '0', 10) || 0);
-        document.getElementById('svLbClose').focus();
-    }
-    function close() {
-        box.classList.remove('open');
-        document.body.style.overflow = '';
-        img.removeAttribute('src');
-        if (opener) opener.focus();
-    }
-
-    document.querySelectorAll('.sv-gallery-btn').forEach(function (b) {
-        b.addEventListener('click', function () { open(b); });
-    });
-    document.getElementById('svLbClose').addEventListener('click', close);
-    document.getElementById('svLbPrev').addEventListener('click', function () { show(idx - 1); });
-    document.getElementById('svLbNext').addEventListener('click', function () { show(idx + 1); });
-    box.addEventListener('click', function (e) { if (e.target === box || e.target.id === 'svLbStage') close(); });
-    document.addEventListener('keydown', function (e) {
-        if (!box.classList.contains('open')) return;
-        if (e.key === 'Escape') close();
-        else if (e.key === 'ArrowLeft') show(idx - 1);
-        else if (e.key === 'ArrowRight') show(idx + 1);
-    });
-    var x0 = null;   // swipe on phones
-    box.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, {passive: true});
-    box.addEventListener('touchend', function (e) {
-        if (x0 === null) return;
-        var dx = e.changedTouches[0].clientX - x0;
-        if (Math.abs(dx) > 40) show(idx + (dx < 0 ? 1 : -1));
-        x0 = null;
-    });
-})();
-</script>
-
-<?php if ($stories) echo wsPlayerScript(); ?>
 
 <?php require_once 'footer.php'; ?>
