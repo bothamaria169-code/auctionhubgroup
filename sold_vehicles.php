@@ -93,6 +93,12 @@ try {
 }
 
 $totalPages = max(1, (int)ceil($totalCount / $perPage));
+
+// Buyer handover stories (Admin → Website Content → Winner Videos):
+// shown in full above the list on page 1, and as a badge on their sold card.
+require_once __DIR__ . '/winner_stories.php';
+$stories      = ($page === 1 && !$search && !$filterMake && !$filterYear) ? wsStories(true) : [];
+$storyByLot   = wsByAuction(array_column($vehicles, 'id'));
 ?>
 
 <style>
@@ -261,6 +267,58 @@ a.sv-card-title:hover { text-decoration: underline; }
 
 <!-- ── Vehicle Grid ─────────────────────────────────────────── -->
 <main class="container">
+    <?php if ($stories): ?>
+    <!-- ── From hammer to handover: buyer videos + photos ───── -->
+    <section class="ws-sold" id="driven-home" aria-labelledby="ws-sold-title">
+        <div class="ws-sold-head">
+            <span class="ws-kicker ws-kicker-light"><i class="fas fa-key" aria-hidden="true"></i> From hammer to handover</span>
+            <h2 id="ws-sold-title">Our Buyers, Their Keys</h2>
+            <p>Every vehicle here was won at an Auction Hub Group auction. Watch the handover, then browse the photos of the vehicle that went home.</p>
+        </div>
+        <?php foreach ($stories as $s): $sg = wsGallery($s); ?>
+        <article class="ws-story" id="ws-story-<?= (int)$s['id'] ?>">
+            <?= wsPlayer($s, 'ws-player-lg') ?>
+            <div class="ws-story-body">
+                <span class="ws-sold-chip"><i class="fas fa-circle-check" aria-hidden="true"></i> Sold<?= !empty($s['sold_date']) ? ' · ' . e(safeDate('d M Y', $s['sold_date'])) : '' ?></span>
+                <h3><?= e($s['label']) ?></h3>
+                <?php if (!empty($s['quote'])): ?>
+                <blockquote>&ldquo;<?= e($s['quote']) ?>&rdquo;<?php if ($s['buyer_name']): ?><cite>— <?= e($s['buyer_name']) ?><?= $s['buyer_town'] ? ', ' . e($s['buyer_town']) : '' ?></cite><?php endif; ?></blockquote>
+                <?php elseif ($s['buyer_name']): ?>
+                <p class="ws-buyer"><i class="fas fa-user-check" aria-hidden="true"></i> Driven home by <?= e($s['buyer_name']) ?><?= $s['buyer_town'] ? ' from ' . e($s['buyer_town']) : '' ?></p>
+                <?php else: ?>
+                <p class="ws-buyer"><i class="fas fa-handshake" aria-hidden="true"></i> Paid, signed and collected. Another winning bid driven home.</p>
+                <?php endif; ?>
+                <?php if (!empty($s['final_price']) && (float)$s['final_price'] > 0): ?>
+                <div class="ws-price"><small>Hammer price</small><?= formatRand((float)$s['final_price']) ?></div>
+                <?php endif; ?>
+
+                <?php if ($sg): ?>
+                <div class="ws-gallery">
+                    <?php foreach (array_slice($sg, 0, 5) as $n => $ph): ?>
+                    <button type="button" class="ws-gallery-tile sv-gallery-btn" data-start="<?= $n ?>"
+                            data-gallery="<?= e(json_encode($sg, JSON_UNESCAPED_SLASHES)) ?>"
+                            data-title="<?= e($s['label']) ?> — handover photos"
+                            aria-label="Open photo <?= $n + 1 ?> of <?= count($sg) ?>">
+                        <img src="<?= e($ph['thumb']) ?>" alt="" loading="lazy">
+                        <?php if ($n === 4 && count($sg) > 5): ?><span class="ws-gallery-more">+<?= count($sg) - 5 ?></span><?php endif; ?>
+                    </button>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+
+                <div class="ws-story-links">
+                    <?php if ($s['auction_id'] && !empty($s['item_name'])): ?>
+                    <a href="auction.php?id=<?= (int)$s['auction_id'] ?>" class="btn btn-outline btn-sm">View the sold listing</a>
+                    <?php endif; ?>
+                    <a href="register-to-bid.php" class="btn btn-primary btn-sm"><i class="fas fa-key" aria-hidden="true"></i> Bid on your own</a>
+                </div>
+            </div>
+        </article>
+        <?php endforeach; ?>
+    </section>
+    <h2 class="ws-list-title">All sold vehicles</h2>
+    <?php endif; ?>
+
     <?php if (empty($vehicles)): ?>
         <div class="sv-empty">
             <i class="fas fa-tag"></i>
@@ -281,7 +339,13 @@ a.sv-card-title:hover { text-decoration: underline; }
                     <div class="sold-stamp"><span>Sold</span></div>
                     <span class="sv-photo-count"><i class="fas fa-images" aria-hidden="true"></i> <?= count($gallery) ?></span>
                 </button>
-                <?php else: ?>
+                <?php endif; ?>
+                <?php if (isset($storyByLot[$v['id']])): ?>
+                <a href="<?= $stories ? '' : 'sold_vehicles.php' ?>#ws-story-<?= (int)$storyByLot[$v['id']]['id'] ?>" class="ws-card-badge">
+                    <i class="fas fa-circle-play" aria-hidden="true"></i> Watch the handover
+                </a>
+                <?php endif; ?>
+                <?php if (!$gallery): ?>
                 <div class="sv-card-img">
                     <div class="sv-no-img"><i class="fas fa-car"></i></div>
                     <div class="sold-stamp"><span>Sold</span></div>
@@ -386,7 +450,7 @@ a.sv-card-title:hover { text-decoration: underline; }
         thumbs.hidden = !multi;
         box.classList.add('open');
         document.body.style.overflow = 'hidden';
-        show(0);
+        show(parseInt(btn.dataset.start || '0', 10) || 0);
         document.getElementById('svLbClose').focus();
     }
     function close() {
@@ -419,5 +483,7 @@ a.sv-card-title:hover { text-decoration: underline; }
     });
 })();
 </script>
+
+<?php if ($stories) echo wsPlayerScript(); ?>
 
 <?php require_once 'footer.php'; ?>

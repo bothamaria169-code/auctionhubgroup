@@ -7507,3 +7507,179 @@ body.lb-open { overflow: hidden; }
 .event-vehicle-card:hover .ev-card-img img,
 .gallery-main:hover img,
 .gallery-main-wrap:hover .gallery-main-img { transform: none !important; }
+
+/* "Auction Closed" overlay on the vehicle photo: fits between the arrows on phones */
+.gallery-sold-overlay {
+    gap: .5rem;
+    padding: 0 3.5rem;
+    text-align: center;
+    font-size: clamp(1.15rem, 4.6vw, 2rem);
+    line-height: 1.1;
+    pointer-events: none;
+}
+@media (max-width: 480px) {
+    .gallery-sold-overlay { flex-direction: column; gap: .3rem; letter-spacing: .06em; }
+}
+
+/* ══ WINNER STORIES: buyer handover videos (winner_stories.php) ══════════
+   Home page "Driven Home" stage, Sold page "From hammer to handover",
+   Admin → Winner Videos. Every video sits in a 16:9 frame and is shown
+   whole (contain), so any export size fits without cropping. */
+.ws-player { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 14px; overflow: hidden; }
+.ws-player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+.ws-play {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 4.5rem; height: 4.5rem; border-radius: 50%; border: 3px solid rgba(255,255,255,.9);
+    background: rgba(0,93,219,.88); color: #fff; font-size: 1.5rem; cursor: pointer;
+    display: grid; place-items: center; padding-left: .25rem;
+    box-shadow: 0 0 0 10px rgba(0,93,219,.22), 0 10px 30px rgba(0,0,0,.45);
+    transition: transform .2s ease, background .2s ease;
+}
+.ws-play:hover, .ws-play:focus-visible { transform: translate(-50%, -50%) scale(1.08); background: #005DDB; }
+.ws-player.is-playing .ws-play { display: none; }
+.ws-player-xl .ws-play { width: 5.75rem; height: 5.75rem; font-size: 2rem; }
+
+.ws-kicker {
+    display: inline-flex; align-items: center; gap: .45rem; padding: .32rem .85rem; border-radius: 999px;
+    background: rgba(251,191,36,.16); color: #fbbf24; font-size: .74rem; font-weight: 800;
+    letter-spacing: .08em; text-transform: uppercase;
+}
+.ws-kicker-light { background: #fff4d6; color: #8a5a00; }
+.ws-sold-chip {
+    display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .7rem; border-radius: 999px;
+    background: #16a34a; color: #fff; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+}
+
+/* Home page stage */
+.ws-stage {
+    position: relative; color: #fff; padding: 4.5rem 0;
+    background: radial-gradient(1200px 500px at 15% 0%, rgba(0,93,219,.35), transparent 60%),
+                linear-gradient(160deg, #001432 0%, #002a5c 55%, #001432 100%);
+}
+.ws-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.75rem; }
+.ws-title { color: #fff; font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 900; margin: .6rem 0 .4rem; line-height: 1.1; }
+.ws-sub { color: rgba(255,255,255,.8); max-width: 640px; margin: 0; line-height: 1.6; }
+.ws-more { color: #fff; font-weight: 700; text-decoration: none; border-bottom: 2px solid #fbbf24; padding-bottom: 2px; white-space: nowrap; }
+.ws-more:hover { color: #fbbf24; }
+.ws-feature { display: grid; gap: 1rem; }
+.ws-slide { position: relative; }
+.ws-slide[hidden] { display: none; }
+.ws-player-xl { border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.45); width: min(100%, calc((100vh - 170px) * 16 / 9)); margin: 0 auto; }
+.ws-slide .ws-caption { width: min(100%, calc((100vh - 170px) * 16 / 9)); margin-left: auto; margin-right: auto; }
+.ws-caption {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
+    padding: 1rem 1.25rem; margin-top: -.25rem;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 0 0 14px 14px;
+}
+.ws-caption h3 { color: #fff; font-size: 1.15rem; font-weight: 800; margin: 0; flex: 1 1 260px; }
+.ws-caption blockquote { flex-basis: 100%; margin: 0; color: rgba(255,255,255,.9); font-style: italic; line-height: 1.55; }
+.ws-caption cite { font-style: normal; font-weight: 700; color: #fbbf24; margin-left: .35rem; }
+.ws-buyer { margin: 0; color: rgba(255,255,255,.85); flex-basis: 100%; }
+.ws-caption-meta { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; font-size: .88rem; color: rgba(255,255,255,.85); }
+.ws-caption-meta a { color: #fbbf24; font-weight: 700; text-decoration: none; }
+.ws-caption-meta a:hover { text-decoration: underline; }
+
+.ws-picker { display: flex; gap: .75rem; overflow-x: auto; padding: .25rem .1rem .5rem; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.ws-pick {
+    flex: 0 0 220px; scroll-snap-align: start; display: flex; align-items: center; gap: .7rem; text-align: left;
+    padding: .5rem; border-radius: 12px; cursor: pointer; text-decoration: none; color: #fff;
+    background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12); font: inherit;
+    transition: border-color .2s, background .2s;
+}
+.ws-pick:hover { background: rgba(255,255,255,.12); color: #fff; }
+.ws-pick.is-active { border-color: #fbbf24; background: rgba(251,191,36,.12); }
+.ws-pick-img {
+    position: relative; flex: 0 0 76px; height: 48px; border-radius: 8px; overflow: hidden; background: #0b2246;
+    display: grid; place-items: center; color: #fff;
+}
+.ws-pick-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .75; }
+.ws-pick-img i { position: relative; font-size: .9rem; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.ws-pick-text { font-size: .84rem; font-weight: 700; line-height: 1.3; display: flex; flex-direction: column; }
+.ws-pick-text small { font-weight: 500; color: #fbbf24; margin-top: .15rem; }
+.ws-pick-next { border-style: dashed; }
+.ws-pick-next .ws-pick-img { background: #fbbf24; color: #001432; }
+
+/* Sold page */
+.ws-sold { padding: 2.25rem 0 .5rem; }
+.ws-sold-head { text-align: center; max-width: 680px; margin: 0 auto 1.75rem; }
+.ws-sold-head h2 { font-size: clamp(1.5rem, 3.5vw, 2.2rem); font-weight: 900; color: #001432; margin: .6rem 0 .4rem; }
+.ws-sold-head p { color: #5b6b7f; margin: 0; line-height: 1.6; }
+.ws-story {
+    display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 1.5rem; align-items: start;
+    background: #fff; border-radius: 18px; padding: 1.1rem; margin-bottom: 1.5rem;
+    box-shadow: 0 6px 28px rgba(0,31,92,.1); border: 1px solid #e5eaf0; scroll-margin-top: 150px;
+}
+.ws-story-body { display: flex; flex-direction: column; gap: .7rem; min-width: 0; padding: .25rem .25rem 0 0; }
+.ws-story-body h3 { font-size: 1.25rem; font-weight: 800; color: #001432; margin: 0; line-height: 1.3; }
+.ws-story-body blockquote {
+    margin: 0; padding: .75rem 1rem; border-left: 4px solid #fbbf24; background: #fffbeb; border-radius: 0 10px 10px 0;
+    color: #3b4a5c; font-style: italic; line-height: 1.55;
+}
+.ws-story-body blockquote cite { display: block; font-style: normal; font-weight: 700; color: #001432; margin-top: .35rem; }
+.ws-story-body .ws-buyer { color: #3b4a5c; }
+.ws-story-body .ws-sold-chip { align-self: flex-start; }
+.ws-price { font-size: 1.5rem; font-weight: 900; color: #005DDB; line-height: 1.1; }
+.ws-price small { display: block; font-size: .72rem; font-weight: 700; color: #667; text-transform: uppercase; letter-spacing: .06em; }
+.ws-gallery { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+.ws-gallery-tile {
+    position: relative; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 8px; overflow: hidden;
+    background: #eef2f7; cursor: zoom-in;
+}
+.ws-gallery-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .2s; }
+.ws-gallery-tile:hover img { opacity: .85; }
+.ws-gallery-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,20,50,.6); color: #fff; font-weight: 800; }
+.ws-story-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
+.ws-list-title { font-size: 1.3rem; font-weight: 800; color: #001432; margin: 1.5rem 0 0; }
+.sv-card { position: relative; }
+.ws-card-badge {
+    position: absolute; top: .6rem; left: .6rem; z-index: 4; display: inline-flex; align-items: center; gap: .35rem;
+    padding: .3rem .65rem; border-radius: 999px; background: #005DDB; color: #fff; font-size: .74rem; font-weight: 800;
+    text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,.25);
+}
+.ws-card-badge:hover { background: #0047ab; color: #fff; }
+
+@media (max-width: 860px) {
+    .ws-story { grid-template-columns: 1fr; padding: .75rem; }
+    .ws-story-body { padding: 0 .25rem .25rem; }
+}
+@media (max-width: 600px) {
+    .ws-stage { padding: 3rem 0; }
+    .ws-player, .ws-player-xl { border-radius: 12px; }
+    .ws-play, .ws-player-xl .ws-play { width: 4rem; height: 4rem; font-size: 1.3rem; }
+    .ws-pick { flex-basis: 190px; }
+    .ws-gallery { grid-template-columns: repeat(5, 1fr); gap: .3rem; }
+}
+
+/* Admin → Winner Videos */
+.wsa-tip { display: flex; gap: .6rem; align-items: flex-start; }
+.wsa-add { padding: 0; margin-bottom: 1.25rem; }
+.wsa-add > summary { cursor: pointer; padding: 1rem 1.25rem; font-weight: 800; color: #005DDB; list-style: none; }
+.wsa-add > summary::-webkit-details-marker { display: none; }
+.wsa-add .wsa-form { padding: 0 1.25rem 1.25rem; }
+.wsa-list { display: grid; gap: 1.25rem; }
+.wsa-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1.25rem; padding: 1rem; }
+.wsa-card.is-hidden { opacity: .8; border-style: dashed; }
+.wsa-status { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+.wsa-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px; font-size: .74rem; font-weight: 700; }
+.wsa-pill-live { background: #dcfce7; color: #166534; }
+.wsa-pill-off { background: #e5e7eb; color: #374151; }
+.wsa-pill-starter { background: #fef3c7; color: #92400e; }
+.wsa-body h3 { margin: 0 0 .25rem; font-size: 1.1rem; color: #001432; }
+.wsa-link { font-size: .85rem; margin: 0 0 .75rem; }
+.wsa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; margin-bottom: .75rem; }
+.wsa-grid label { display: flex; flex-direction: column; gap: .3rem; font-size: .82rem; font-weight: 700; color: #334155; }
+.wsa-grid label small { font-weight: 500; color: #64748b; }
+.wsa-grid .wsa-wide { grid-column: 1 / -1; }
+.wsa-grid .wsa-check { flex-direction: row; align-items: center; gap: .5rem; align-self: end; padding-bottom: .55rem; }
+.wsa-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.wsa-progress { flex: 1 1 160px; height: 8px; border-radius: 99px; background: #e5eaf0; overflow: hidden; }
+.wsa-progress span { display: block; height: 100%; width: 0; background: #005DDB; transition: width .2s; }
+.wsa-photos { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+.wsa-photos figure { position: relative; margin: 0; width: 96px; height: 72px; border-radius: 8px; overflow: hidden; background: #eef2f7; }
+.wsa-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wsa-photos figcaption { position: absolute; left: 0; bottom: 0; padding: .1rem .35rem; font-size: .65rem; font-weight: 700; background: rgba(0,20,50,.75); color: #fff; border-top-right-radius: 6px; }
+.wsa-photos button {
+    position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0;
+    background: rgba(220,38,38,.92); color: #fff; font-size: 1rem; line-height: 1; cursor: pointer;
+}
+@media (max-width: 860px) { .wsa-card { grid-template-columns: 1fr; } }

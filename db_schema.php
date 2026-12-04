@@ -8,6 +8,25 @@
 // ============================================================
 
 const AHG_SCHEMA_TABLES = [
+    // Buyer handover videos + photos of sold vehicles (home page, Sold page) — winner_stories.php
+    'winner_stories' => "
+        CREATE TABLE IF NOT EXISTS winner_stories (
+            id           INT AUTO_INCREMENT PRIMARY KEY,
+            auction_id   INT           NULL,
+            title        VARCHAR(200)  NOT NULL DEFAULT '',
+            buyer_name   VARCHAR(100)  NULL,
+            buyer_town   VARCHAR(100)  NULL,
+            quote        VARCHAR(500)  NULL,
+            video_path   VARCHAR(255)  NOT NULL DEFAULT '',
+            poster_path  VARCHAR(255)  NULL,
+            photos       TEXT          NULL,
+            is_published TINYINT(1)    NOT NULL DEFAULT 1,
+            sort_order   INT           NOT NULL DEFAULT 0,
+            created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_ws_auction (auction_id),
+            INDEX idx_ws_pub (is_published, sort_order)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     'admin_activity_log' => "
         CREATE TABLE IF NOT EXISTS admin_activity_log (
             id          INT AUTO_INCREMENT PRIMARY KEY,

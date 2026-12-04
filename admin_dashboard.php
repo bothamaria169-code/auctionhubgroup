@@ -56,7 +56,7 @@ syncSession($currentUser);
 
 // ── Active tab ────────────────────────────────────────────────
 $activeTab = $_GET['tab'] ?? 'overview';
-$validTabs = ['overview', 'pop', 'auctions', 'events', 'users', 'email', 'import', 'analytics', 'manual_bid', 'banking', 'testimonials', 'team', 'notifications', 'refunds', 'news', 'newsletter', 'careers', 'workers', 'ai', 'stock', 'leads', 'templates', 'applications'];
+$validTabs = ['overview', 'pop', 'auctions', 'events', 'users', 'email', 'import', 'analytics', 'manual_bid', 'banking', 'testimonials', 'team', 'notifications', 'refunds', 'news', 'newsletter', 'careers', 'workers', 'ai', 'stock', 'leads', 'templates', 'applications', 'winners'];
 if (!in_array($activeTab, $validTabs)) $activeTab = 'overview';
 
 // ── Flash ─────────────────────────────────────────────────────
@@ -671,7 +671,7 @@ require_once 'header.php';
     'payments' => ['pop' => 'Proof of payment', 'refunds' => 'Refunds'],
     'import'   => ['stock' => 'Facebook &amp; stock lists', 'import' => 'CSV spreadsheet', 'ai' => 'AI Photos'],
     'email'    => ['email' => 'One client or a group', 'newsletter' => 'Newsletter (everyone)'],
-    'content'  => ['news' => 'News &amp; Reviews', 'testimonials' => 'Testimonials', 'team' => 'Meet the Team', 'notifications' => 'Announcements'],
+    'content'  => ['news' => 'News &amp; Reviews', 'testimonials' => 'Testimonials', 'winners' => 'Winner Videos', 'team' => 'Meet the Team', 'notifications' => 'Announcements'],
   ];
   // [first tab or url, label, icon, badge count, other tabs that light this item up]
   $adminNav = [
@@ -6271,6 +6271,9 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
 
 <?php elseif ($activeTab === 'leads'):
     require __DIR__ . '/admin_leads_tab.php'; ?>
+
+<?php elseif ($activeTab === 'winners'):
+    require __DIR__ . '/admin_winners_tab.php'; ?>
 
 <?php elseif ($activeTab === 'templates'):
     require __DIR__ . '/admin_templates_tab.php'; ?>

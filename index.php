@@ -91,6 +91,10 @@ try {
     $recentlySold = [];
 }
 
+// 2c. "Driven Home": buyer handover videos (Admin → Website Content → Winner Videos)
+require_once __DIR__ . '/winner_stories.php';
+$winnerStories = wsStories(true, 8);
+
 // 3. Nearest upcoming auction (for CTA countdown)
 $nextAuction = null;
 try {
@@ -607,6 +611,67 @@ function displayPrice(array $auction): string {
         </div>
     </div>
 </section>
+<?php endif; ?>
+
+
+<?php if ($winnerStories): ?>
+<!-- ══════════════════════════════════════════════════════════
+     DRIVEN HOME: buyer handover videos, full frame
+     ══════════════════════════════════════════════════════════ -->
+<section class="ws-stage" id="driven-home" aria-labelledby="driven-home-title">
+    <div class="container">
+        <div class="ws-head">
+            <div>
+                <span class="ws-kicker"><i class="fas fa-key" aria-hidden="true"></i> Sold &amp; handed over</span>
+                <h2 class="ws-title" id="driven-home-title">Driven Home by Real Buyers</h2>
+                <p class="ws-sub">Bank-repossessed and finance-house vehicles, won at an Auction Hub Group auction and collected by their new owners. Press play to watch the handover.</p>
+            </div>
+            <a href="sold_vehicles.php#driven-home" class="ws-more">All buyer stories <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+
+        <div class="ws-feature" data-ws-switcher>
+            <?php foreach ($winnerStories as $i => $s): ?>
+            <div class="ws-slide<?= $i === 0 ? ' is-active' : '' ?>" data-ws-slide="<?= $i ?>"<?= $i === 0 ? '' : ' hidden' ?>>
+                <?= wsPlayer($s, 'ws-player-xl') ?>
+                <div class="ws-caption">
+                    <span class="ws-sold-chip"><i class="fas fa-circle-check" aria-hidden="true"></i> Sold</span>
+                    <h3><?= e($s['label']) ?></h3>
+                    <?php if (!empty($s['quote'])): ?>
+                    <blockquote>&ldquo;<?= e($s['quote']) ?>&rdquo;<?php if ($s['buyer_name']): ?> <cite>— <?= e($s['buyer_name']) ?><?= $s['buyer_town'] ? ', ' . e($s['buyer_town']) : '' ?></cite><?php endif; ?></blockquote>
+                    <?php elseif ($s['buyer_name']): ?>
+                    <p class="ws-buyer"><i class="fas fa-user-check" aria-hidden="true"></i> Driven home by <?= e($s['buyer_name']) ?><?= $s['buyer_town'] ? ' from ' . e($s['buyer_town']) : '' ?></p>
+                    <?php endif; ?>
+                    <div class="ws-caption-meta">
+                        <?php if (!empty($s['final_price']) && (float)$s['final_price'] > 0): ?>
+                        <span><i class="fas fa-gavel" aria-hidden="true"></i> Hammer price <?= formatRand((float)$s['final_price']) ?></span>
+                        <?php endif; ?>
+                        <?php if ($s['auction_id'] && !empty($s['item_name'])): ?>
+                        <a href="auction.php?id=<?= (int)$s['auction_id'] ?>">View the sold listing <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+
+            <?php if (count($winnerStories) > 1): ?>
+            <div class="ws-picker" role="tablist" aria-label="Choose a buyer story">
+                <?php foreach ($winnerStories as $i => $s): ?>
+                <button type="button" role="tab" class="ws-pick<?= $i === 0 ? ' is-active' : '' ?>" data-ws-pick="<?= $i ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>">
+                    <span class="ws-pick-img"><?php if ($s['poster']): ?><img src="<?= e(cldImg(wsUrl($s['poster']), CLD_THUMB)) ?>" alt="" loading="lazy"><?php endif; ?><i class="fas fa-play" aria-hidden="true"></i></span>
+                    <span class="ws-pick-text"><?= e($s['label']) ?></span>
+                </button>
+                <?php endforeach; ?>
+                <a href="register-to-bid.php" class="ws-pick ws-pick-next">
+                    <span class="ws-pick-img"><i class="fas fa-key" aria-hidden="true"></i></span>
+                    <span class="ws-pick-text">Your keys could be next<small>Register to bid</small></span>
+                </a>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>
+<?= wsPlayerScript() ?>
+<?= wsSwitcherScript() ?>
 <?php endif; ?>
 
 
