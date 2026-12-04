@@ -145,8 +145,8 @@ header('X-Robots-Tag: noindex, nofollow');
   .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
   .lot { background:#fff; border:1px solid #dde4ee; border-radius:12px; overflow:hidden; display:flex; flex-direction:column; scroll-margin-top:140px; }
   .lot.leading { border:2px solid #22c55e; }
-  .photo { position:relative; aspect-ratio:16/10; background:#e8edf5; }
-  .photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .photo { position:relative; aspect-ratio:4/3; background:#eef2f7; }
+  .photo img { width:100%; height:100%; object-fit:contain; display:block; }
   .badge { position:absolute; top:8px; left:8px; background:rgba(0,31,92,.85); color:#fff; font-size:.75rem; font-weight:700; padding:4px 8px; border-radius:6px; }
   .timer { position:absolute; top:8px; right:8px; background:#fff; color:#001F5C; font-weight:800; font-size:.85rem; padding:4px 8px; border-radius:6px; }
   .timer.soon { background:#ef4444; color:#fff; }

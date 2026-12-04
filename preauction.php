@@ -130,8 +130,8 @@ try {
     transition:transform .2s, box-shadow .2s;
 }
 .pa-card:hover { transform:translateY(-4px); box-shadow:0 10px 36px rgba(0,0,0,.12); }
-.pa-card-img { height:210px; background:#e5eaf0; position:relative; overflow:hidden; }
-.pa-card-img img { width:100%; height:100%; object-fit:cover; }
+.pa-card-img { aspect-ratio:4/3; background:#eef2f7; position:relative; overflow:hidden; }
+.pa-card-img img { width:100%; height:100%; object-fit:contain; display:block; }
 .pa-card-body { padding:1.25rem; flex:1; display:flex; flex-direction:column; }
 
 /* FAQ */

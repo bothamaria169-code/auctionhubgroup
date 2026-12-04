@@ -208,8 +208,8 @@ function renderVehicleStrip(PDO $pdo, array $opts = []): string {
     .vstrip-compact .vstrip-grid { gap:.7rem; }
     .vstrip-card { display:block; background:#fff; border:1px solid #e3eaf1; border-radius:10px; overflow:hidden; text-decoration:none; color:inherit; transition:transform .18s, box-shadow .18s; }
     .vstrip-card:hover { transform:translateY(-3px); box-shadow:0 10px 24px rgba(0,31,92,.13); color:inherit; }
-    .vstrip-img { width:100%; height:130px; object-fit:cover; display:block; background:#e8eef4; }
-    .vstrip-compact .vstrip-img { height:108px; }
+    .vstrip-img { width:100%; height:auto; aspect-ratio:4/3; object-fit:contain; display:block; background:#e8eef4; }
+    .vstrip-compact .vstrip-img { height:auto; }
     .vstrip-body { padding:.65rem .75rem .8rem; display:flex; flex-direction:column; gap:.15rem; }
     .vstrip-name { font-weight:700; font-size:.86rem; color:#001F5C; line-height:1.3; }
     .vstrip-meta { font-size:.74rem; color:#8095a8; }

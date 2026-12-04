@@ -141,8 +141,8 @@ $totalPages = max(1, (int)ceil($totalCount / $perPage));
     transition: transform .18s, box-shadow .18s;
 }
 .sv-card:hover { transform: translateY(-3px); box-shadow: 0 6px 24px rgba(0,0,0,.12); }
-.sv-card-img { height: 180px; background: #edf1f7; position: relative; overflow: hidden; }
-.sv-card-img img { width: 100%; height: 100%; object-fit: cover; }
+.sv-card-img { aspect-ratio: 4 / 3; background: #eef2f7; position: relative; overflow: hidden; }
+.sv-card-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .sv-no-img { display: flex; align-items: center; justify-content: center; height: 100%; color: #b0bcc8; font-size: 2.5rem; }
 .sv-sold-badge {
     position: absolute; top: .6rem; left: .6rem;
@@ -175,7 +175,7 @@ $totalPages = max(1, (int)ceil($totalCount / $perPage));
 
 @media (max-width: 600px) {
     .sv-grid { grid-template-columns: 1fr 1fr; gap: .75rem; }
-    .sv-card-img { height: 140px; }
+    .sv-card-img { aspect-ratio: 4 / 3; }
     .sv-card-body { padding: .75rem; }
     .sv-card-price { font-size: 1.15rem; }
 }

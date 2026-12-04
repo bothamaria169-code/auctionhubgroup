@@ -199,7 +199,7 @@ $waHeroLink = waLink("Hi Auction Hub Group, I'd like help registering as a bidde
     transition: transform .2s, box-shadow .2s; display: block;
 }
 .lp-lot:hover { transform: translateY(-4px); box-shadow: 0 14px 32px rgba(0,31,92,.14); color: inherit; }
-.lp-lot-img { width: 100%; height: 175px; object-fit: cover; background: #e8eef4; display: block; }
+.lp-lot-img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: #e8eef4; display: block; }
 .lp-lot-body { padding: .95rem 1.05rem 1.15rem; }
 .lp-lot-title { font-weight: 700; font-size: .98rem; color: #001F5C; margin-bottom: .3rem; line-height: 1.3; }
 .lp-lot-meta { font-size: .79rem; color: #7b8b9c; margin-bottom: .6rem; }

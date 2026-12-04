@@ -7467,3 +7467,43 @@ body.lb-open { overflow: hidden; }
 
 /* Admin on phones: the public WhatsApp bubble covered the Leads buttons */
 @media (max-width: 900px) { .page-admin .whatsapp-float { display: none; } }
+
+/* ── VEHICLE PHOTOS: show the whole photo, never cropped or zoomed ──
+   Dealer photos are mostly 4:3. Frames use that ratio and the image is
+   contained, so nothing is cut off on phone or desktop. Any spare space
+   shows the soft frame colour. No hover zoom. */
+.auction-card-image,
+.auction-card-img-wrap,
+.ev-card-img,
+.rs-card-img,
+.watch-card-img {
+    height: auto !important;
+    aspect-ratio: 4 / 3;
+    background: #eef2f7;
+}
+.auction-card-image img,
+.auction-card-img,
+.ev-card-img img,
+.rs-card-img img,
+.watch-card-img img,
+.gallery-main img,
+.gallery-main-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain !important;
+    object-position: center;
+    display: block;
+    transform: none !important;
+}
+.auction-card-img-link { height: 100%; }
+.gallery-main,
+.gallery-main-wrap {
+    aspect-ratio: 4 / 3;
+    max-height: 78vh;
+    background: #eef2f7;
+}
+.auction-card:hover .auction-card-image img,
+.auction-card:hover .auction-card-img,
+.event-vehicle-card:hover .ev-card-img img,
+.gallery-main:hover img,
+.gallery-main-wrap:hover .gallery-main-img { transform: none !important; }

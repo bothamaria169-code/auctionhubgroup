@@ -1821,8 +1821,8 @@ require_once 'header.php';
     /* ── Auction vehicle cards (mobile-first) ────────────────── */
     .av-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:1rem; }
     .av-card { background:#fff; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.07); overflow:hidden; display:flex; flex-direction:column; }
-    .av-card-img { height:160px; background:#e8edf4; position:relative; overflow:hidden; flex-shrink:0; }
-    .av-card-img img { width:100%; height:100%; object-fit:cover; }
+    .av-card-img { aspect-ratio:4/3; background:#eef2f7; position:relative; overflow:hidden; flex-shrink:0; }
+    .av-card-img img { width:100%; height:100%; object-fit:contain; display:block; }
     .av-card-img .av-no-img { display:flex; align-items:center; justify-content:center; height:100%; color:#b0bcc8; font-size:2.5rem; }
     .av-card-body { padding:1rem; flex:1; display:flex; flex-direction:column; gap:.5rem; }
     .av-card-title { font-weight:700; color:#003f73; font-size:.95rem; line-height:1.3; }
