@@ -131,6 +131,21 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
       <?php if (!$p['phone']): ?><span class="ld-warn"><i class="fas fa-triangle-exclamation"></i> No phone number — email them for one</span><?php endif; ?>
     </div>
 
+    <?php if ($p['topic'] === 'registration' && $p['user_id']): $br = $p['bank_req']; ?>
+      <div class="ld-reg">
+        <a class="ld-reg-inv" href="reg_invoice.php?user=<?= (int)$p['user_id'] ?>" target="_blank"><i class="fas fa-file-invoice"></i> Registration invoice REG-<?= (int)$p['user_id'] ?></a>
+        <?php if ($br && $br['status'] === 'pending'): ?>
+          <span class="ld-reg-pend"><i class="fas fa-university"></i> Banking details requested — waiting for you</span>
+          <span class="ld-reg-btns" id="ldBank<?= (int)$br['id'] ?>">
+            <button type="button" class="btn btn-primary btn-sm" onclick="ldBankDecide(<?= (int)$br['id'] ?>, 'approve', <?= e(json_encode($p['name'])) ?>)"><i class="fas fa-paper-plane"></i> Send invoice &amp; banking details</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="ldBankDecide(<?= (int)$br['id'] ?>, 'reject', <?= e(json_encode($p['name'])) ?>)"><i class="fas fa-times"></i> Reject</button>
+          </span>
+        <?php elseif ($br): ?>
+          <span class="ld-reg-done"><i class="fas fa-university"></i> Banking details <?= $br['status'] === 'approved' ? 'sent' : e($br['status']) ?></span>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
+
     <?php if ($p['note'] || $p['outcome'] || $p['call_back_at'] || $hist): ?>
       <div class="ld-progress">
         <?php if ($p['outcome']): ?><span><i class="fas fa-phone"></i> <?= e(LEAD_OUTCOMES[$p['outcome']][0]) ?><?= $p['calls'] > 1 ? ' · ' . $p['calls'] . ' calls' : '' ?></span><?php endif; ?>
@@ -244,6 +259,27 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
 </dialog>
 
 <script>
+/* Banking-details request from the Registrations desk: same API as Admin → Banking Details. */
+async function ldBankDecide(id, act, name) {
+  var ok = act === 'approve'
+    ? confirm('Send ' + name + ' the registration invoice (PDF) and our EFT banking details by email?')
+    : confirm('Reject the banking-details request from ' + name + '?');
+  if (!ok) return;
+  var box = document.getElementById('ldBank' + id);
+  if (box) box.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+  var fd = new FormData();
+  fd.append('action', act === 'approve' ? 'approve_bank_request' : 'reject_bank_request');
+  fd.append('request_id', id);
+  try {
+    var r = await fetch('api.php', { method: 'POST', body: fd }), d = await r.json();
+    if (typeof showToast === 'function') showToast(d.message, d.success ? 'success' : 'error'); else alert(d.message);
+    if (d.success && box) box.innerHTML = act === 'approve' ? '<span class="ld-reg-done"><i class="fas fa-check"></i> Invoice &amp; banking details sent</span>' : '<span class="ld-reg-done">Rejected</span>';
+    else if (box) box.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('Could not reach the server.', 'error');
+    if (box) box.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+  }
+}
 (function () {
   var PEOPLE = <?= json_encode($ldJs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
   var COMMON = <?= json_encode($ldCommon, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;

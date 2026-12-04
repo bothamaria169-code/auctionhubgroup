@@ -782,7 +782,7 @@ function paTermsConfirmed(array $app): bool {
 /*
  * Pre-auction sequence (Dec 2026):
  *   1 client submits the form (offers a %)  2 office approves or adjusts the % → commitment-fee letter
- *   3 client confirms the letter → invoice issued at once  4 fee paid → office approves or declines
+ *   3 client confirms the letter → office reviews and sends the invoice  4 fee paid → office approves or declines
  *   5 Buyer Code once the funds reflect  6 office books the appointment (can be rescheduled).
  */
 
@@ -823,7 +823,7 @@ function paApprovePct(array &$app, int $pct, string $note, string $by): string {
     return '';
 }
 
-/** Step 3: the client confirmed the letter, so the invoice is issued straight away at the approved %. */
+/** Step 3: the client confirmed the letter. The invoice is NOT issued here: the office reviews and sends it (Dec 2026). */
 function paConfirmTerms(array &$app): string {
     if (!in_array($app['status'], ['requested', 'expired'], true)) return 'This request has already moved on. Please contact us if you need help.';
     if (!paLetterSent($app)) return 'Our office is still reviewing your commitment-fee offer. We email your letter as soon as it is approved.';
@@ -832,16 +832,8 @@ function paConfirmTerms(array &$app): string {
         $app['details']['terms_confirmed_ip'] = $_SERVER['REMOTE_ADDR'] ?? null;
         finLog($app, 'Confirmed the commitment-fee letter');
     }
-    $pct = paApprovedPct($app);
-    $err = $pct !== null ? paIssueInvoice($app, $pct, '', 0, 'client (confirmed the letter)') : 'no approved percentage (request from before Dec 2026)';
     finSave($app);
-    $inv = paInvoiceRow($app);
-    if ($err === '' && $inv) {
-        finMailOffice($app, 'Client confirmed the letter — invoice ' . $inv['invoice_number'] . ' issued (24 h). Release the invoice email in the Outbox');
-    } else {
-        error_log('[AHG fin] auto invoice ' . finRef($app) . ': ' . $err);
-        finMailOffice($app, 'Client confirmed the commitment fee — send the invoice (it was not issued automatically)');
-    }
+    finMailOffice($app, 'Client confirmed the commitment-fee letter — review and send the invoice (Admin → Applications)');
     return '';
 }
 
@@ -971,7 +963,7 @@ function paApproveInvoice(array &$app, string $note, string $by): string {
     if (paReviewOpen($app)) return 'The financial institution declined this commitment. Use "Top-up received" once the top-up is paid, or process the refund.';
     $inv = paInvoiceRow($app);
     if (!$inv || !in_array($inv['status'], ['pending', 'pop_uploaded'], true)) return 'There is no open invoice to approve.';
-    $code = 'AHG-PA-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 7));
+    $code = ahgNewBuyerCode();
     $pdo->prepare("UPDATE preauction_invoices SET status = 'approved', buyer_code = ?, date_signed = CURDATE() WHERE id = ?")->execute([$code, $inv['id']]);
     if ($inv['buyer_email']) {
         sendBuyerCodeEmail(['buyer_name' => $inv['buyer_name'], 'buyer_email' => $inv['buyer_email'], 'buyer_code' => $code,
@@ -1134,10 +1126,10 @@ function paDecline(array &$app, string $reason, string $by, array $reasons = [])
 
 // ── Buyer Code (finance) ──────────────────────────────────────
 
-/** AHG Buyer Code format, as the pre-auction ones: AHG-FN-2026-XXXXXXX. */
+/** AHG Buyer Code: 6 digits, no letters, e.g. AHG-651-201 (same as pre-auction). */
 function finIssueBuyerCode(array &$app): string {
     if (!empty($app['buyer_code'])) return $app['buyer_code'];
-    return $app['buyer_code'] = 'AHG-FN-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 7));
+    return $app['buyer_code'] = ahgNewBuyerCode();
 }
 
 // ── Steps ─────────────────────────────────────────────────────
@@ -1440,7 +1432,7 @@ function finCompanyDetailsTableHtml(): string {
         ['Registration no.', COMPANY_REG_NO . ' (registered ' . COMPANY_REG_DATE . ')'],
         ['SARS tax no.', COMPANY_SARS_NO],
         ['Address', COMPANY_ADDRESS],
-        ['Phone', COMPANY_PHONE . ' / ' . COMPANY_PHONE2],
+        ['Phone', COMPANY_PHONE],
         ['WhatsApp', COMPANY_WHATSAPP],
         ['Email', COMPANY_EMAIL],
         ['Website', COMPANY_WEBSITE],
@@ -1852,7 +1844,7 @@ function finAdminWhatsAppText(array $app): string {
             'requested' => !paLetterSent($app)
                 ? "Thank you for your pre-auction request and your commitment-fee offer of " . (int)($d['offer_pct'] ?? 0) . "%. We are reviewing it now and will send you a commitment-fee letter to confirm shortly."
                 : (!paTermsConfirmed($app)
-                ? "Thank you for your pre-auction request. We approved a commitment fee of " . paPercent($app) . "% (" . formatRand(paCommitment($app)) . ") and emailed you a commitment-fee letter that explains what the fee is for and what it means for you.\n\nNext step: read it and tap *Confirm and receive my invoice*. Your invoice is issued as soon as you confirm:\n" . APP_URL . "/confirm_terms.php?t=" . $app['token'] . "\n\nIf you'd rather not commit now, you can register and bid on auction day instead."
+                ? "Thank you for your pre-auction request. We approved a commitment fee of " . paPercent($app) . "% (" . formatRand(paCommitment($app)) . ") and emailed you a commitment-fee letter that explains what the fee is for and what it means for you.\n\nNext step: read it and tap *Confirm and receive my invoice*. Our team then sends your invoice:\n" . APP_URL . "/confirm_terms.php?t=" . $app['token'] . "\n\nIf you'd rather not commit now, you can register and bid on auction day instead."
                 : "Thank you for confirming the commitment-fee letter. We are preparing your invoice and will send it shortly."),
             'invoiced'  => "Your commitment-fee invoice has been sent to your email. It is valid for 24 hours.\n\nNext steps:\n1. Pay by EFT using the reference on the invoice\n2. Upload your proof of payment here: $link\n\nOnce payment is verified you receive your Buyer Code and we book your test drive.",
             'pop_uploaded' => match ($app['details']['review']['status'] ?? '') {

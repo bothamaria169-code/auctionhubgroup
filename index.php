@@ -442,7 +442,7 @@ function displayPrice(array $auction): string {
                         $startPrice  = (float)$auction['start_price'];
                         $reservePrice= (float)$auction['reserve_price'];
                         $reserveMet  = $currentBid > 0 && $currentBid >= $reservePrice;
-                        $timeTarget  = $isActive ? $auction['end_time'] : $auction['start_time'];
+                        $timeTarget  = $isActive ? $auction['end_time'] : null;   // upcoming: no time until an admin makes it live
                         $watchedIds ??= watchedAuctionIds(isset($currentUser['sub']) ? (int)$currentUser['sub'] : null);
                     ?>
                     <article class="auction-card <?= $isActive ? 'auction-card-live' : '' ?>" role="listitem">
@@ -540,10 +540,10 @@ function displayPrice(array $auction): string {
                                               <?= !$isActive ? 'data-start="' . e($auction['start_time']) . '"' : '' ?>>
                                             <?php if ($isActive): ?>
                                                 Ends <?= date('d M, H:i', strtotime($auction['end_time'])) ?>
-                                            <?php else: ?>
-                                                Starts <?= date('d M', strtotime($auction['start_time'])) ?>
                                             <?php endif; ?>
                                         </span>
+                                    <?php elseif ($auction['status'] === 'upcoming'): ?>
+                                        <span class="countdown-chip">Upcoming</span>
                                     <?php endif; ?>
                                 </div>
 
@@ -1064,12 +1064,7 @@ function scrollTestimonials(dir) {
                     Register now so you're ready to bid the moment it opens.
                 </p>
                 <?php if ($nextAuction['start_time']): ?>
-                    <div class="cta-countdown"
-                         data-countdown="<?= e($nextAuction['end_time']) ?>"
-                         data-start="<?= e($nextAuction['start_time']) ?>"
-                         aria-label="Time until auction starts">
-                        <?= date('d M Y H:i', strtotime($nextAuction['start_time'])) ?>
-                    </div>
+                    <div class="cta-countdown" aria-label="Upcoming auction">Upcoming</div>
                 <?php endif; ?>
             <?php endif; ?>
         </div>
@@ -1373,10 +1368,6 @@ function scrollTestimonials(dir) {
                             <a href="tel:<?= str_replace(' ','',COMPANY_PHONE) ?>" class="contact-wa-btn">
                                 <i class="fas fa-phone" aria-hidden="true"></i>
                                 <?= COMPANY_PHONE ?>
-                            </a>
-                            <a href="tel:<?= str_replace(' ','',COMPANY_PHONE2) ?>" class="contact-wa-btn">
-                                <i class="fas fa-phone" aria-hidden="true"></i>
-                                <?= COMPANY_PHONE2 ?>
                             </a>
                             <a href="mailto:<?= COMPANY_EMAIL ?>?subject=General%20Enquiry" class="contact-wa-btn">
                                 <i class="fas fa-envelope" aria-hidden="true"></i>

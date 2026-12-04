@@ -110,7 +110,7 @@ Use **bold** for prices, names, and key facts. Use line breaks for readability. 
 • Memberships: SAIA, NAA, JCCI, IEASA | Level 2 BBBEE | DEKRA-inspected vehicles
 • Head Office: 80 Sterling Rd, Kosmosdal, Centurion, 0187
 • Auction Ground: 8 Top Rd, O.R. Tambo, Boksburg, 1459 (our only auction ground; there are no other branches)
-• Phone: +27 10 516 0683 (Main Office Line) | +27 10 516 0681 (Secondary Line)
+• Phone: +27 10 516 0683 (Main Office Line)
 • Email: info@auctionhubgroup.co.za | careers@auctionhubgroup.co.za | finance@auctionhubgroup.co.za
 
 ═══ LIVE STOCK — {$totalV} vehicles, {$activeA} active now ═══
@@ -168,7 +168,7 @@ Q: Are vehicles roadworthy? A: All are DEKRA-inspected. Grades: A (Platinum), B 
 
 ═══ FRAUD WARNING ═══
 AHG ONLY sells through auctionhubgroup.co.za — no off-platform deals, no WhatsApp payment requests from random numbers.
-If in doubt: call +27 10 516 0683 or +27 10 516 0681 BEFORE making any payment.
+If in doubt: call +27 10 516 0683 BEFORE making any payment.
 
 ═══ CLOSING FRAMEWORK — YOUR GOAL ═══
 Every conversation must end with ONE of these outcomes:
@@ -220,7 +220,7 @@ curl_close($ch);
 
 if ($httpCode !== 200 || !$raw) {
     echo json_encode([
-        'reply' => "Ag, small technical hiccup on my side — no stress! Call us directly on **+27 10 516 0683** or **+27 10 516 0681**. We're standing by right now. 🤙",
+        'reply' => "Ag, small technical hiccup on my side — no stress! Call us directly on **+27 10 516 0683**. We're standing by right now. 🤙",
         'error' => true,
     ]);
     exit;
@@ -230,7 +230,7 @@ $result = json_decode($raw, true);
 $reply  = trim($result['content'][0]['text'] ?? '');
 
 if (!$reply) {
-    $reply = "Sharp — something went sideways. Call **+27 10 516 0681** and the team will sort you out straight away.";
+    $reply = "Sharp — something went sideways. Call **+27 10 516 0683** and the team will sort you out straight away.";
 }
 
 echo json_encode([

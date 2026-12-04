@@ -29,8 +29,7 @@ function generateInvoiceNumber(): string {
 }
 
 function generateBuyerCode(): string {
-    $rand = strtoupper(substr(bin2hex(random_bytes(4)), 0, 7));
-    return 'AHG-PA-' . date('Y') . '-' . $rand;
+    return ahgNewBuyerCode();   // AHG-651-201
 }
 
 function generateUploadToken(): string {

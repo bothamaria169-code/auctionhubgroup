@@ -478,4 +478,4 @@ Check the error detail modal in Admin → Import. Common causes: missing `item_n
 
 ---
 
-*Auction Hub Group — 80 Sterling Rd, Kosmosdal, Centurion, 0187 · info@auctionhubgroup.co.za · +27 10 516 0683 / +27 10 516 0681*
+*Auction Hub Group — 80 Sterling Rd, Kosmosdal, Centurion, 0187 · info@auctionhubgroup.co.za · +27 10 516 0683*

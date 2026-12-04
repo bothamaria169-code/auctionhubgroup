@@ -37,12 +37,6 @@ require_once __DIR__ . '/header.php';
             <?= COMPANY_PHONE ?>
         </a>
 
-        <a href="tel:<?= str_replace(' ', '', COMPANY_PHONE2) ?>"
-           style="display:flex;align-items:center;gap:.6rem;padding:1.25rem 2rem;color:#005BA1;text-decoration:none;font-weight:600;font-size:.9rem;border-right:1px solid #e5eaf0;transition:background .15s;"
-           onmouseover="this.style.background='#f0f6ff'" onmouseout="this.style.background='transparent'">
-            <i class="fas fa-phone" style="font-size:1rem;"></i>
-            <?= COMPANY_PHONE2 ?>
-        </a>
 
         <a href="mailto:<?= COMPANY_EMAIL ?>?subject=General%20Enquiry"
            style="display:flex;align-items:center;gap:.6rem;padding:1.25rem 2rem;color:#005BA1;text-decoration:none;font-weight:600;font-size:.9rem;transition:background .15s;"
@@ -84,18 +78,6 @@ require_once __DIR__ . '/header.php';
                             <div>
                                 <strong style="color:#003f73;display:block;font-size:.95rem;"><?= COMPANY_PHONE ?></strong>
                                 <span style="color:#888;font-size:.82rem;">Main Office Line</span>
-                            </div>
-                            <i class="fas fa-chevron-right" style="color:#c0cfe0;margin-left:auto;"></i>
-                        </a>
-                        <a href="tel:<?= str_replace(' ','',COMPANY_PHONE2) ?>"
-                           style="display:flex;align-items:center;gap:1rem;padding:.9rem 1rem;border-radius:10px;text-decoration:none;border:1px solid #e5eaf0;transition:background .15s;"
-                           onmouseover="this.style.background='#f0f6ff'" onmouseout="this.style.background='transparent'">
-                            <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#005BA1,#003f73);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="fas fa-phone" style="color:#fff;"></i>
-                            </div>
-                            <div>
-                                <strong style="color:#003f73;display:block;font-size:.95rem;"><?= COMPANY_PHONE2 ?></strong>
-                                <span style="color:#888;font-size:.82rem;">Secondary Line</span>
                             </div>
                             <i class="fas fa-chevron-right" style="color:#c0cfe0;margin-left:auto;"></i>
                         </a>
@@ -162,10 +144,6 @@ require_once __DIR__ . '/header.php';
                             <a href="tel:<?= str_replace(' ', '', COMPANY_PHONE) ?>"
                                style="display:inline-flex;align-items:center;gap:.4rem;background:#f0f6ff;color:#005BA1;padding:.5rem 1rem;border-radius:8px;text-decoration:none;font-size:.85rem;font-weight:600;border:1px solid #c8dcf5;">
                                 <i class="fas fa-phone"></i> <?= COMPANY_PHONE ?>
-                            </a>
-                            <a href="tel:<?= str_replace(' ', '', COMPANY_PHONE2) ?>"
-                               style="display:inline-flex;align-items:center;gap:.4rem;background:#f0f6ff;color:#005BA1;padding:.5rem 1rem;border-radius:8px;text-decoration:none;font-size:.85rem;font-weight:600;border:1px solid #c8dcf5;">
-                                <i class="fas fa-phone"></i> <?= COMPANY_PHONE2 ?>
                             </a>
                         </div>
                     </div>

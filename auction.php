@@ -55,14 +55,9 @@ if ($auction['status'] === 'active' && !empty($auction['end_time'])
     }
 }
 
-// Auto-open upcoming auctions whose start_time has passed
-if ($auction['status'] === 'upcoming' && !empty($auction['start_time'])
-    && strtotime($auction['start_time']) < time()) {
-    try {
-        $pdo->prepare("UPDATE auctions SET status='active' WHERE id=?")->execute([$auctionId]);
-        $auction['status'] = 'active';
-    } catch (Exception $e) {}
-}
+// Upcoming vehicles stay Upcoming until an admin makes them live (Dec 2026):
+// no auto-open on the start time, and no start-time countdown is shown. While
+// upcoming they stay open for pre-auction and finance (finPrice()).
 
 // ── PREV/NEXT VEHICLE NAVIGATION ─────────────────────────────
 $prevAuction = $nextAuction = null;
@@ -826,15 +821,7 @@ $breadcrumbLd = [
                     <span class="badge badge-upcoming">
                         <i class="fas fa-clock" aria-hidden="true"></i> Upcoming
                     </span>
-                    <?php if ($auction['start_time']): ?>
-                        <div class="bid-panel-timer"
-                             data-countdown="<?= e($auction['start_time']) ?>"
-                             data-label="Starts in"
-                             id="auction-countdown"
-                             aria-label="Auction starts">
-                            Starts <?= date('d M Y H:i', strtotime($auction['start_time'])) ?>
-                        </div>
-                    <?php endif; ?>
+                    <span class="bid-panel-closed-date">Auction date to be announced</span>
                 <?php elseif ($isSold): ?>
                     <span class="badge badge-sold">
                         <i class="fas fa-circle-check" aria-hidden="true"></i> Sold
@@ -1057,7 +1044,7 @@ $breadcrumbLd = [
                 <i class="fas fa-calendar-alt bid-locked-icon" aria-hidden="true"></i>
                 <h3 class="bid-locked-title">Auction Not Yet Open</h3>
                 <p class="bid-locked-text">
-                    Bidding opens <?= $auction['start_time'] ? date('d M Y \a\t H:i', strtotime($auction['start_time'])) : 'soon' ?>.
+                    This vehicle is coming up for auction. Bidding opens once our team makes it live &mdash; you can already secure it through pre-auction or finance.
                     <?php if (!$currentUser): ?>
                         Register now so you're ready the moment it goes live.
                     <?php else: ?>

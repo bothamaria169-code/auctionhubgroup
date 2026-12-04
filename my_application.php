@@ -281,7 +281,7 @@ finHero($isFin ? '<i class="fas fa-hand-holding-dollar"></i> Finance · ' . e(fi
           <?php if ($inv): ?><div class="ap-rowline"><span class="lbl">Invoice</span><span class="val"><?= e($inv['invoice_number']) ?></span></div><?php endif; ?>
 
           <?php if ($s === 'requested' && !paLetterSent($app)): ?>
-            <div class="alert alert-info" style="margin:1rem 0 0"><i class="fas fa-hourglass-half"></i><span>Our office is reviewing your commitment-fee offer. Once it is approved we email you a <strong>commitment-fee letter</strong> to confirm, and your invoice follows as soon as you confirm.</span></div>
+            <div class="alert alert-info" style="margin:1rem 0 0"><i class="fas fa-hourglass-half"></i><span>Our office is reviewing your commitment-fee offer. Once it is approved we email you a <strong>commitment-fee letter</strong> to confirm, and once you confirm, our team sends your invoice.</span></div>
           <?php elseif ($s === 'requested' && !paTermsConfirmed($app)): ?>
             <div class="ap-notice" style="margin-top:1rem"><i class="fas fa-file-signature"></i><div><strong>Confirm your commitment fee</strong> — read what the fee is for and what it means for you, then request your invoice.</div></div>
             <a class="btn btn-primary btn-lg btn-block" href="<?= e(APP_URL) ?>/confirm_terms.php?t=<?= e($app['token']) ?>"><i class="fas fa-file-signature"></i> Read &amp; Confirm — Receive My Invoice</a>

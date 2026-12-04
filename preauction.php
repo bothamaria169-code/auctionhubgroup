@@ -456,7 +456,7 @@ $isPendingBidder  = $currentUser && in_array($currentUser['bidder_status'], ['pe
                 ['1','fa-user-pen','#005BA1','Submit Your Details &amp; Offer',
                  'Provide your full name, ID or passport number, contact details, physical address and the <strong>commitment fee %</strong> you offer. Our office approves or adjusts it and emails you a commitment-fee letter. You may also nominate an <strong>alternative vehicle</strong> at this stage.'],
                 ['2','fa-file-invoice-dollar','#8b5cf6','Confirm the Letter — Receive Your Invoice',
-                 'Read and confirm the commitment-fee letter. Your legally binding pre-auction invoice is issued straight away, outlining the total price, commitment fee, outstanding balance, your chosen vehicle, and your nominated alternative. Valid for <strong>24 hours</strong>.'],
+                 'Read and confirm the commitment-fee letter. Our team then sends your legally binding pre-auction invoice, outlining the total price, commitment fee, outstanding balance, your chosen vehicle, and your nominated alternative. Valid for <strong>24 hours</strong>.'],
                 ['3','fa-coins','#f59e0b','Pay the Commitment Fee — Vehicle Goes Presold Under Your Name',
                  'Pay the commitment fee (typically <strong>30–50% of the asking price</strong>). The vehicle is immediately marked <strong>Presold</strong> and registered under your name with the financial institution. No other buyer can access it. Upload your proof of payment straight away.'],
                 ['4','fa-id-badge','#25D366','Receive Your Unique Buyer Code',

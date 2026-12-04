@@ -118,7 +118,7 @@ function paTermsLetterPdf(array $app): string {
 
     $heading('What it means for you');
     $points = [
-        $approved !== null ? ['Your invoice.', 'It is issued as soon as you confirm this letter, at the approved ' . $pct . '%.']
+        $approved !== null ? ['Your invoice.', 'Once you confirm this letter, our team sends it to you at the approved ' . $pct . '%.']
                            : ['Final percentage.', 'Our office confirms it on your proforma invoice, issued only after you confirm this letter.'],
         ['24-hour invoice.', 'The invoice is valid for 24 hours. If the fee is not paid in that time, the vehicle may be sold to another buyer.'],
         ['Buyer Code.', 'Once the fee has reflected in our account and is verified, you receive your Buyer Code. You need it to come to our premises.'],
@@ -134,7 +134,7 @@ function paTermsLetterPdf(array $app): string {
     $need(30);
     $p->rect(12, $y, 186, 25, '#f3f6fa', $line, 3, 0.6);
     $p->label(17, $y + 5.5, 'Next step: confirm you understand');
-    $p->text(17, $y + 11.5, 'Open the link below and tap "Confirm and receive my invoice". Your invoice is issued as soon as you confirm.', 8.6);
+    $p->text(17, $y + 11.5, 'Open the link below and tap "Confirm and receive my invoice". Our team then sends your invoice.', 8.6);
     $p->text(17, $y + 17, $confirm, 8.2, true, $navy);
     $p->text(17, $y + 22, 'Not ready to proceed? You are welcome to register and bid at auction instead: ' . APP_URL . '/register-to-bid.php', 7.6, false, $muted);
     $y += 33;
@@ -149,7 +149,7 @@ function paTermsLetterPdf(array $app): string {
         ['Registration no.', COMPANY_REG_NO . ' (registered ' . COMPANY_REG_DATE . ')'],
         ['SARS tax no.', COMPANY_SARS_NO],
         ['Address', COMPANY_ADDRESS],
-        ['Phone', COMPANY_PHONE . ' / ' . COMPANY_PHONE2],
+        ['Phone', COMPANY_PHONE],
         ['WhatsApp', COMPANY_WHATSAPP],
         ['Email', COMPANY_EMAIL],
         ['Website', $site],
@@ -298,7 +298,7 @@ function paDeclineLetterPdf(array $app, array $reasons, string $note, bool $invo
         ['Registration no.', COMPANY_REG_NO . ' (registered ' . COMPANY_REG_DATE . ')'],
         ['SARS tax no.', COMPANY_SARS_NO],
         ['Address', COMPANY_ADDRESS],
-        ['Phone', COMPANY_PHONE . ' / ' . COMPANY_PHONE2],
+        ['Phone', COMPANY_PHONE],
         ['Email', COMPANY_EMAIL],
         ['Website', $site],
     ] as [$k, $v]) {
@@ -427,7 +427,7 @@ function paCommitmentDeclinedPdf(array $app): string {
         ['Registration no.', COMPANY_REG_NO . ' (registered ' . COMPANY_REG_DATE . ')'],
         ['SARS tax no.', COMPANY_SARS_NO],
         ['Address', COMPANY_ADDRESS],
-        ['Phone', COMPANY_PHONE . ' / ' . COMPANY_PHONE2],
+        ['Phone', COMPANY_PHONE],
         ['Email', COMPANY_EMAIL],
         ['Website', $site],
     ] as [$k, $v]) {

@@ -7364,6 +7364,12 @@ body.lb-open { overflow: hidden; }
 .ld-also { margin: 0; padding: 0; list-style: none; display: grid; gap: .2rem; font-size: .8rem; color: var(--text-muted); }
 .ld-also i { width: 1rem; text-align: center; }
 .ld-contact { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .85rem; color: var(--text-dark); }
+.ld-reg { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin-top: .55rem; padding: .5rem .65rem; background: #f0f6ff; border: 1px solid #c8dcf5; border-radius: 8px; font-size: .82rem; }
+.ld-reg-inv { color: #005BA1; font-weight: 700; text-decoration: none; }
+.ld-reg-inv:hover { text-decoration: underline; }
+.ld-reg-pend { color: #b45309; font-weight: 600; }
+.ld-reg-done { color: #15803d; font-weight: 600; }
+.ld-reg-btns { display: inline-flex; flex-wrap: wrap; gap: .35rem; }
 .ld-email { overflow-wrap: anywhere; min-width: 0; }
 .ld-warn { color: #8a5a00; }
 .ld-progress { display: grid; gap: .25rem; font-size: .8rem; color: var(--text-muted); background: var(--off-white); border-radius: 8px; padding: .5rem .7rem; }

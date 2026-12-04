@@ -71,7 +71,7 @@ function companyDetailsBlockHtml(): string {
         ['Registration no.', COMPANY_REG_NO . ' (registered ' . COMPANY_REG_DATE . ')'],
         ['SARS tax no.', COMPANY_SARS_NO],
         ['Address', COMPANY_ADDRESS],
-        ['Phone', COMPANY_PHONE . ' / ' . COMPANY_PHONE2],
+        ['Phone', COMPANY_PHONE],
         ['WhatsApp', COMPANY_WHATSAPP],
         ['Email', COMPANY_EMAIL],
         ['Website', COMPANY_WEBSITE],
@@ -178,7 +178,7 @@ function _emailTemplate(string $title, string $bodyContent, bool $replyable = fa
             &nbsp;|&nbsp;
             <a href="mailto:finance@auctionhubgroup.co.za" style="color:#005BA1;text-decoration:none;">finance@auctionhubgroup.co.za</a>
           </p>
-          <p style="margin:0 0 12px;">+27 10 516 0683 (Main Office Line) &nbsp;|&nbsp; +27 10 516 0681 (Secondary Line)</p>
+          <p style="margin:0 0 12px;">+27 10 516 0683 (Main Office Line)</p>
           <p style="margin:0 0 10px;color:#999999;font-size:11px;">Auction Ground &mdash; 8 Top Rd, O.R. Tambo, Boksburg, 1459</p>
           ' . companyIdentityHtml() . '
           <p style="margin:0;color:#aaaaaa;font-size:12px;">' . ($replyable ? 'Reply to this email, call us or WhatsApp ' . (defined('COMPANY_WHATSAPP') ? COMPANY_WHATSAPP : '') . ' &mdash; a consultant will help you.' : 'This is an automated message. Please do not reply directly to this email.') . '</p>
@@ -392,7 +392,10 @@ function sendBankDetailsEmail(array $user): bool {
     <p>Please do not share these banking details publicly. If you need assistance, contact us via email.</p>';
 
     // Tailored registration invoice, bidding guide and company details
-    $body .= regInvoiceHtml($user, $ref, $bank) . biddingGuideHtml() . companyDetailsBlockHtml();
+    $body .= regInvoiceHtml($user, $ref, $bank)
+           . '<p style="font-size:13px;color:#666;">Your registration invoice is attached as a PDF document.</p>'
+           . biddingGuideHtml() . companyDetailsBlockHtml();
+    $mail->addStringAttachment(regInvoicePdf($user, $ref, $bank), 'AHG-Registration-Invoice-REG-' . (int)($user['id'] ?? 0) . '.pdf', 'base64', 'application/pdf');
 
     $mail->Body    = _emailTemplate('EFT Banking Details', $body);
     $mail->AltBody = "Dear {$user['full_name']}, here are our banking details: Bank: {$bank['bank_name']}, Account: {$bank['bank_account_no']}, Branch: {$bank['bank_branch_code']}, Reference: {$ref}, Amount: {$bank['reg_fee_label']}. Upload POP at " . APP_URL . "/user_dashboard.php";
@@ -841,7 +844,7 @@ function sendDeclinationEmail(array $data): bool {
 
     <p style="font-size:14px;">
         <strong>Email:</strong> <a href="mailto:' . COMPANY_EMAIL . '">' . COMPANY_EMAIL . '</a><br>
-        <strong>Phone:</strong> ' . COMPANY_PHONE . ' &nbsp;|&nbsp; ' . COMPANY_PHONE2 . '
+        <strong>Phone:</strong> ' . COMPANY_PHONE . '
     </p>
 
     <p style="font-size:13px;color:#888;border-top:1px solid #e8ecf0;padding-top:16px;margin-top:8px;line-height:1.7;">

@@ -162,7 +162,7 @@ finHero('<i class="fas fa-key"></i> Pre-Auction Purchase', 'Secure It Before the
           <ol class="ap-mini-steps">
             <li><strong>Submit your details</strong> — offer your commitment fee % and nominate an alternative vehicle.</li>
             <li><strong>We approve your offer</strong> — our office approves or adjusts the % and emails you a commitment-fee letter.</li>
-            <li><strong>Confirm the letter</strong> — your commitment-fee invoice is issued straight away. Valid for 24 hours.</li>
+            <li><strong>Confirm the letter</strong> — our team then sends your commitment-fee invoice. Valid for 24 hours.</li>
             <li><strong>Pay the commitment fee</strong> — upload your proof of payment. We approve it, or let you know if the financial institution needs more.</li>
             <li><strong>Receive your Buyer Code</strong> — once the funds reflect. Your access pass: no Buyer Code, no entry.</li>
             <li><strong>Your appointment</strong> — our team books your test drive (1h30) and can move it if you need another time.</li><li><strong>Sign off your decision</strong> — once you are happy with the vehicle, proceed, switch to your alternative, or cancel.</li>

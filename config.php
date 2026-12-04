@@ -187,7 +187,8 @@ define('AUCTION_GROUND',  '80 Sterling Rd, Kosmosdal, Centurion, 0187');
 define('COMPANY_EMAIL',   'info@auctionhubgroup.co.za');
 define('COMPANY_WEBSITE', 'auctionhubgroup.co.za');
 define('COMPANY_PHONE',   '+27 10 516 0683');
-define('COMPANY_PHONE2',  '+27 10 516 0681');
+// Second phone line removed Dec 2026 - kept as an alias so old code shows the main line only.
+define('COMPANY_PHONE2',  COMPANY_PHONE);
 
 // ── WhatsApp ─────────────────────────────────────────────────
 // COMPANY_WHATSAPP        — pretty display format (used in visible text)
@@ -513,6 +514,28 @@ function getBankSettings(): array {
 function formatRand(?float $amount): string {
     if ($amount === null) return 'R0.00';
     return 'R' . number_format($amount, 2);
+}
+
+/**
+ * New AHG Buyer Code: "AHG-" + 6 digits, no letters, e.g. AHG-651-201.
+ * Checked against the pre-auction invoices and client applications so it is unique.
+ */
+function ahgNewBuyerCode(): string {
+    global $pdo;
+    for ($i = 0; $i < 25; $i++) {
+        $n    = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $code = 'AHG-' . substr($n, 0, 3) . '-' . substr($n, 3, 3);
+        $used = false;
+        foreach (['preauction_invoices', 'client_applications'] as $t) {
+            try {
+                $q = $pdo->prepare("SELECT 1 FROM `$t` WHERE buyer_code = ? LIMIT 1");
+                $q->execute([$code]);
+                if ($q->fetchColumn()) { $used = true; break; }
+            } catch (Throwable $e) { /* table missing - nothing to clash with */ }
+        }
+        if (!$used) return $code;
+    }
+    return $code;
 }
 
 /**

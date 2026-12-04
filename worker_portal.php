@@ -253,7 +253,9 @@ $firstName = $workerName ? explode(' ', $workerName)[0] : '';
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <title>Worker Portal — Auction Hub Group</title>
-<link rel="icon" type="image/png" href="<?= APP_URL ?>/assets/favicon.png">
+<link rel="icon" href="<?= APP_URL ?>/favicon.ico?v=2" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="<?= APP_URL ?>/assets/favicon.png?v=2">
+<link rel="apple-touch-icon" href="<?= APP_URL ?>/assets/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
       crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">

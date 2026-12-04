@@ -247,7 +247,7 @@ function bidderStatusDot(string $status): string {
             [
                 '@type'       => 'ContactPoint',
                 'contactType' => 'customer support',
-                'telephone'   => defined('COMPANY_WHATSAPP') ? COMPANY_WHATSAPP : COMPANY_PHONE2,
+                'telephone'   => defined('COMPANY_WHATSAPP') ? COMPANY_WHATSAPP : COMPANY_PHONE,
             ],
         ],
         'sameAs' => array_values(array_filter([
@@ -258,8 +258,9 @@ function bidderStatusDot(string $status): string {
     <script type="application/ld+json"><?= json_encode($orgSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
 
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="<?= APP_URL ?>/assets/favicon.png">
-    <link rel="apple-touch-icon"      href="<?= APP_URL ?>/assets/apple-touch-icon.png">
+    <link rel="icon" href="<?= APP_URL ?>/favicon.ico?v=2" sizes="any">
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= APP_URL ?>/assets/favicon.png?v=2">
+    <link rel="apple-touch-icon" href="<?= APP_URL ?>/assets/apple-touch-icon.png?v=2">
 
     <!-- Google Fonts: Barlow Condensed (headings) + Barlow (body) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -3191,7 +3191,7 @@ require_once 'header.php';
             <td colspan="6" style="background:#f8fafc;padding:1.25rem;">
               <h4 style="margin:0 0 .75rem;"><i class="fas fa-envelope-open-text" style="color:#1565c0;"></i> Approve &amp; Send Banking Details to <?= e($br['full_name']) ?></h4>
               <p class="text-muted" style="font-size:.88rem;margin:0 0 1rem;">
-                Review the EFT details below. When you click <strong>Approve &amp; Send Email</strong>, the system will email them to <strong><?= e($br['email']) ?></strong>.
+                Review the EFT details below. When you click <strong>Approve &amp; Send Email</strong>, the system will email the registration invoice and these details to <strong><?= e($br['email']) ?></strong>.
                 The payment reference will be <code>AHG-<?= (int)$br['user_id'] ?>-REG</code>.
               </p>
               <div style="background:#fff;border-left:4px solid #1565c0;padding:1rem;border-radius:6px;margin-bottom:1rem;font-size:.9rem;line-height:1.7;">
@@ -3203,6 +3203,7 @@ require_once 'header.php';
                 <div><strong>Amount:</strong> <?= e($bankSettings['reg_fee_label']) ?></div>
                 <div><strong>Reference:</strong> AHG-<?= (int)$br['user_id'] ?>-REG</div>
               </div>
+              <p style="font-size:.85rem;margin:0 0 1rem;"><a href="reg_invoice.php?user=<?= (int)$br['user_id'] ?>" target="_blank"><i class="fas fa-file-invoice"></i> View registration invoice REG-<?= (int)$br['user_id'] ?> (PDF, attached to the email)</a> · this request also shows in <a href="?tab=leads&amp;topic=registration">Leads → Registrations</a>.</p>
               <div id="bank-approval-result-<?= $br['id'] ?>"></div>
               <div class="table-actions">
                 <button class="btn btn-primary" onclick="approveBankRequest(<?= $br['id'] ?>, '<?= e(addslashes($br['full_name'])) ?>')" id="bank-approve-btn-<?= $br['id'] ?>">
@@ -3831,7 +3832,7 @@ require_once 'header.php';
           </div>
           <div>
             <label class="form-label">Phone <span style="color:#6a7f96;font-weight:400;">(optional)</span></label>
-            <input type="tel" id="tmPhone" class="form-control" placeholder="+27 10 516 0681">
+            <input type="tel" id="tmPhone" class="form-control" placeholder="+27 ...">
           </div>
           <div style="grid-column:1/-1;">
             <label class="form-label">Short Bio <span style="color:#6a7f96;font-weight:400;">(optional)</span></label>

@@ -324,7 +324,7 @@ function regInvoicePdf(array $user, string $ref, array $bank): string {
         ['Registration no.', COMPANY_REG_NO . ' (registered ' . COMPANY_REG_DATE . ')'],
         ['SARS tax no.', COMPANY_SARS_NO],
         ['Address', COMPANY_ADDRESS],
-        ['Phone', COMPANY_PHONE . ' / ' . COMPANY_PHONE2],
+        ['Phone', COMPANY_PHONE],
         ['WhatsApp', COMPANY_WHATSAPP],
         ['Email', COMPANY_EMAIL],
         ['Website', $site],

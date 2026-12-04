@@ -36,10 +36,6 @@
                     <i class="fas fa-phone" aria-hidden="true"></i>
                     <?= COMPANY_PHONE ?>
                 </a>
-                <a href="tel:<?= str_replace(' ', '', COMPANY_PHONE2) ?>" class="footer-contact-item">
-                    <i class="fas fa-phone" aria-hidden="true"></i>
-                    <?= COMPANY_PHONE2 ?>
-                </a>
                 <div class="footer-contact-item">
                     <i class="fas fa-location-dot" aria-hidden="true"></i>
                     <?= COMPANY_ADDRESS ?>
@@ -94,9 +90,6 @@
                 </a>
                 <a href="tel:<?= str_replace(' ','',COMPANY_PHONE) ?>" class="footer-wa-link" style="background:rgba(0,91,161,.15);border-color:rgba(0,91,161,.3);">
                     <i class="fas fa-phone"></i> <?= COMPANY_PHONE ?>
-                </a>
-                <a href="tel:<?= str_replace(' ','',COMPANY_PHONE2) ?>" class="footer-wa-link" style="background:rgba(0,91,161,.15);border-color:rgba(0,91,161,.3);">
-                    <i class="fas fa-phone"></i> <?= COMPANY_PHONE2 ?>
                 </a>
                 <a href="<?= APP_URL ?>/contact.php" class="footer-wa-link" style="background:rgba(0,91,161,.15);border-color:rgba(0,91,161,.3);">
                     <i class="fas fa-address-card"></i> Contact Page
@@ -240,17 +233,6 @@ $callConvSendTo = gadsSendTo('GADS_LABEL_CALL');
             <i class="fas fa-phone wa-agent-icon" style="color:#005BA1;"></i>
         </a>
 
-        <a href="tel:<?= str_replace(' ','',COMPANY_PHONE2) ?>" class="wa-agent-item"
-           data-ahg-contact="call">
-            <div class="wa-agent-avatar" style="background:linear-gradient(135deg,#003f73,#001F5C);">
-                <i class="fas fa-phone" style="font-size:.9rem;"></i>
-            </div>
-            <div class="wa-agent-info">
-                <strong>Call Us</strong>
-                <span><?= COMPANY_PHONE2 ?></span>
-            </div>
-            <i class="fas fa-phone wa-agent-icon" style="color:#005BA1;"></i>
-        </a>
     </div>
 
     <div class="wa-float-row">

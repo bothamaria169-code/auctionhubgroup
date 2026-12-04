@@ -638,12 +638,10 @@ if ($filterSort !== 'ending_soon') $activeFilters[] = ['Sort: ' . str_replace('_
                                 <i class="fas fa-clock" aria-hidden="true"></i>
                                 <span><?= date('d M H:i', strtotime($a['end_time'])) ?></span>
                             </div>
-                        <?php elseif ($a['status'] === 'upcoming' && $a['start_time']): ?>
-                            <div class="auction-card-timer auction-card-timer-upcoming"
-                                 data-countdown="<?= e($a['start_time']) ?>" data-label="Starts in"
-                                 aria-label="Auction start time">
-                                <i class="fas fa-calendar-alt" aria-hidden="true"></i>
-                                <span>Starts <?= date('d M H:i', strtotime($a['start_time'])) ?></span>
+                        <?php elseif ($a['status'] === 'upcoming'): ?>
+                            <div class="auction-card-timer auction-card-timer-upcoming" aria-label="Upcoming auction">
+                                <i class="fas fa-clock" aria-hidden="true"></i>
+                                <span>Upcoming</span>
                             </div>
                         <?php elseif ($isClosed): ?>
                             <div class="auction-card-closed-label" aria-label="Auction closed">

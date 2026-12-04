@@ -747,6 +747,9 @@ require_once 'header.php';
       <button type="button" id="requestBankDetailsBtn" class="btn btn-primary" style="margin-top:1rem">
         <i class="fas fa-envelope"></i> Request Banking Details via Email
       </button>
+      <a href="<?= APP_URL ?>/reg_invoice.php" target="_blank" class="btn btn-outline" style="margin-top:1rem">
+        <i class="fas fa-file-invoice"></i> View my registration invoice
+      </a>
       <p class="text-muted" style="margin-top:1rem;font-size:.85rem"><i class="fas fa-exclamation-triangle" style="color:var(--warning)"></i> Use <strong><?= $eftRef ?></strong> as your exact payment reference when making payment.</p>
     </div>
 
@@ -835,8 +838,8 @@ require_once 'header.php';
             <div class="watch-card-time">
               <?php if (!$wClosed && $w['status'] === 'active' && $w['end_time']): ?>
                 <i class="fas fa-clock"></i> Ends in <span data-countdown="<?= e($w['end_time']) ?>"><span>…</span></span>
-              <?php elseif (!$wClosed && $w['start_time']): ?>
-                <i class="fas fa-calendar"></i> Opens <?= safeDate('d M Y H:i', $w['start_time']) ?>
+              <?php elseif (!$wClosed && $w['status'] === 'upcoming'): ?>
+                <i class="fas fa-clock"></i> Upcoming &mdash; opens when our team makes it live
               <?php else: ?>
                 <i class="fas fa-flag-checkered"></i> Ended <?= safeDate('d M Y', $w['end_time']) ?>
               <?php endif; ?>

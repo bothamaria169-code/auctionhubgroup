@@ -1208,7 +1208,7 @@ try {
                         <div class="db-fg full"><label>Company Name</label><input id="dbCName" value="AUCTION HUB GROUP" oninput="dbU()"/></div>
                         <div class="db-fg full"><label>Directors</label><input id="dbCDir" value="R DU PREEZ // KL PORTER // PJ MENGEL" oninput="dbU()"/></div>
                         <div class="db-fg"><label>VAT Number</label><input id="dbCVat" value="VAT # 30811/AA13" oninput="dbU()"/></div>
-                        <div class="db-fg"><label>Phone</label><input id="dbCPhone" value="010 516 0681 | 010 516 0683" oninput="dbU()"/></div>
+                        <div class="db-fg"><label>Phone</label><input id="dbCPhone" value="010 516 0683" oninput="dbU()"/></div>
                         <div class="db-fg full"><label>Address</label><input id="dbCAddr" value="53 Sterling Road, Samrand Business Park, Centurion 0187" oninput="dbU()"/></div>
                         <div class="db-fg"><label>Website</label><input id="dbCWeb" value="www.auctionhubgroup.co.za" oninput="dbU()"/></div>
                         <div class="db-fg"><label>Email</label><input id="dbCEmail" value="info@auctionhubgroup.co.za" oninput="dbU()"/></div>
@@ -2420,7 +2420,7 @@ function dbFillMpholoane(){
     const rng=dbG('dbDPct'); if(rng){ rng.value=50; }
     // Company
     setV('dbCName',  'AUCTION HUB GROUP');
-    setV('dbCPhone', '010 516 0681 | 010 516 0683');
+    setV('dbCPhone', '010 516 0683');
     setV('dbCEmail', 'info@auctionhubgroup.co.za');
     setV('dbCWeb',   'www.auctionhubgroup.co.za');
     setV('dbCAddr',  '80 Sterling Rd, Kosmosdal, Centurion, 0187');

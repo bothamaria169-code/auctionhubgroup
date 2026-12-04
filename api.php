@@ -1038,7 +1038,7 @@ switch ($action) {
         $requestId = (int)($_POST['request_id'] ?? 0);
         if (!$requestId) fail('Missing request ID.');
 
-        $stmt = $pdo->prepare("SELECT br.*, u.id AS uid, u.full_name, u.email FROM bank_detail_requests br JOIN users u ON u.id = br.user_id WHERE br.id = ? AND br.status = 'pending'");
+        $stmt = $pdo->prepare("SELECT br.*, u.id AS uid, u.full_name, u.email, u.phone FROM bank_detail_requests br JOIN users u ON u.id = br.user_id WHERE br.id = ? AND br.status = 'pending'");
         $stmt->execute([$requestId]);
         $req = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$req) fail('Request not found or already processed.');
@@ -1046,7 +1046,7 @@ switch ($action) {
         // Send banking details email
         try {
             require_once __DIR__ . '/email_helper.php';
-            sendBankDetailsEmail(['id' => $req['uid'], 'full_name' => $req['full_name'], 'email' => $req['email']]);
+            sendBankDetailsEmail(['id' => $req['uid'], 'full_name' => $req['full_name'], 'email' => $req['email'], 'phone' => $req['phone']]);
         } catch (Exception $e) {
             error_log('Approve bank request email error: ' . $e->getMessage());
             fail('Failed to send email: ' . $e->getMessage());
@@ -1057,7 +1057,7 @@ switch ($action) {
         $pdo->prepare("UPDATE bank_detail_requests SET status = 'approved', processed_at = NOW(), processed_by = ? WHERE id = ?")
             ->execute([$currentUser['sub'], $requestId]);
 
-        ok(['message' => "Approved. Banking details sent to {$req['full_name']} ({$req['email']})."]);
+        ok(['message' => "Approved. Registration invoice and banking details sent to {$req['full_name']} ({$req['email']})."]);
     }
 
     case 'reject_bank_request': {

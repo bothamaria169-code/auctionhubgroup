@@ -143,7 +143,7 @@ switch ($action) {
         break;
     case 'pa_approve_pct':
         $err = $isFin ? 'Not a pre-auction request.' : paApprovePct($app, (int)($_POST['percent'] ?? 0), $note, $by);
-        $done = 'Commitment fee approved at ' . (int)($_POST['percent'] ?? 0) . '%. The commitment-fee letter is in the Outbox — check it and press Send. The invoice is issued when the client confirms.';
+        $done = 'Commitment fee approved at ' . (int)($_POST['percent'] ?? 0) . '%. The commitment-fee letter is in the Outbox — check it and press Send. When the client confirms, you review and send the invoice.';
         break;
     case 'pa_approve':
         $err = $isFin ? 'Not a pre-auction request.'

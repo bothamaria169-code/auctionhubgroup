@@ -190,6 +190,7 @@ function leadEntries(string $since): array {
             'email' => $r['email'], 'phone' => $r['phone'], 'user_id' => (int)$r['uid'],
             'detail' => 'Asked for the banking details to pay the deposit (' . ($r['status'] ?: 'pending') . ')',
             'bidder_status' => $r['bidder_status'],
+            'bank_req_id' => (int)$r['id'], 'bank_status' => $r['status'] ?: 'pending',
         ]);
 
     $run("SELECT s.id, s.label, s.created_at, u.id AS uid, u.full_name, u.email, u.phone, u.bidder_status
@@ -261,6 +262,7 @@ function leadPeople(int $days = 30): array {
         usort($items, fn($a, $b) => array_search($a['type'], LEAD_PRIORITY) <=> array_search($b['type'], LEAD_PRIORITY) ?: strcmp($b['at'], $a['at']));
         $main  = $items[0];
         $email = null; $phone = null; $name = ''; $vehicle = ''; $criteria = ''; $userId = null; $bs = null; $auctionId = null; $isNew = false;
+        $bankReq = null;   // newest banking-details request: [id, status] — pending ones first
         foreach ($items as $e) {
             $email    = $email    ?: leadCleanEmail($e['email']);
             $phone    = $phone    ?: (leadPhoneKey($e['phone']) ? trim((string)$e['phone']) : null);
@@ -271,6 +273,8 @@ function leadPeople(int $days = 30): array {
             $userId   = $userId   ?: ($e['user_id'] ?? null);
             $bs       = $bs       ?: ($e['bidder_status'] ?? null);
             $isNew    = $isNew || !empty($e['is_new']);
+            if (!empty($e['bank_req_id']) && (!$bankReq || ($bankReq['status'] !== 'pending' && $e['bank_status'] === 'pending')))
+                $bankReq = ['id' => $e['bank_req_id'], 'status' => $e['bank_status']];
         }
         $key = leadKey($email, $phone, $main['type'] . ':' . $main['id']);
         // Progress may have been saved under the phone key before an email was known.
@@ -310,6 +314,7 @@ function leadPeople(int $days = 30): array {
             'user_id'      => $userId,
             'bidder_status'=> $bs,
             'is_new'       => $isNew,
+            'bank_req'     => $bankReq,
             'stage'        => $stage,
             'outcome'      => $s['outcome'] ?? null,
             'note'         => $s['note'] ?? '',
