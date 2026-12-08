@@ -402,7 +402,7 @@ function paCommitmentDeclinedPdf(array $app): string {
 
     $heading('Your two choices — you decide');
     $bullets([
-        ['Go ahead:', 'pay the top-up of ' . $R($r['topup']) . ' using the top-up invoice we send you. It comes off the price; it is not an extra cost. Once it reflects, your Buyer Code is issued and we book your test drive and inspection at our office'
+        ['Go ahead:', 'pay the top-up of ' . $R($r['topup']) . ' using the attached invoice' . (!empty($r['invoice_no']) ? ' ' . $r['invoice_no'] : '') . ' (valid for 24 hours). It comes off the price; it is not an extra cost. Once it reflects, your Buyer Code is issued and we book your test drive and inspection at our office'
             . ($full ? '.' : '. The balance of ' . $R($r['balance_after']) . ' is only due once you sign off your final decision after the test drive.')],
         ['Do not go ahead:', 'your commitment fee is refunded to the account you paid from within 3 to 5 business days, less ' . $R(PA_REFUND_FEE) . ' for administration and bank charges.'],
     ], true);
@@ -445,6 +445,168 @@ function paCommitmentDeclinedFile(array $app): string {
         return @file_put_contents($path, paCommitmentDeclinedPdf($app)) ? $path : '';
     } catch (Throwable $e) {
         error_log('[AHG] commitment declined PDF: ' . $e->getMessage());
+        return '';
+    }
+}
+
+/**
+ * Top-up / settlement invoice that goes with the Commitment Declined letter: the balance the
+ * institution requires on top of the commitment fee already paid (details['review']).
+ * Number: the original invoice number + "-T" (kept out of the daily running number).
+ */
+function paTopupInvoiceNo(array $app): string {
+    $inv = function_exists('paInvoiceRow') ? paInvoiceRow($app) : null;
+    return (($inv['invoice_number'] ?? '') !== '' ? $inv['invoice_number'] : finRef($app)) . '-T';
+}
+
+function paTopupInvoicePdf(array $app): string {
+    $navy = '#0d2b7b'; $muted = '#7a8499'; $line = '#d9dfe9'; $ink = '#222222'; $grey = '#6b7385';
+    $r     = $app['details']['review'];
+    $full  = (int)$r['percent'] >= 100;
+    $inv   = function_exists('paInvoiceRow') ? (paInvoiceRow($app) ?: []) : [];
+    $prev  = (string)($inv['invoice_number'] ?? finRef($app));
+    $no    = paTopupInvoiceNo($app);
+    $bank  = getBankSettings();
+    $R = fn($n) => 'R' . number_format((float)$n, 2, '.', ',');
+    $Z = fn($n) => 'ZAR ' . number_format((float)$n, 2, '.', ',');
+    $name  = (string)($inv['buyer_name'] ?? $app['name']);
+    $parts = preg_split('/\s+/', trim($name));
+    $refName = mb_strtoupper(mb_substr($parts[0] ?? '', 0, 1)) . ' ' . ucfirst((string)end($parts));
+    $inst  = (string)$r['institution'];
+    $title = $full ? 'SETTLEMENT INVOICE' : 'TOP-UP INVOICE';
+
+    $p = new AhgPdf();
+    $p->setLogo(regLogoJpeg());
+    $p->addPage();
+    ahgPdfHeader($p, $title);
+
+    $p->label(12, 49, 'Bill to');
+    $p->text(12, 56, $name, 12.5, true);
+    $y = 62;
+    foreach (array_filter([
+        ($inv['buyer_id_passport'] ?? '') !== '' ? 'ID no.: ' . $inv['buyer_id_passport'] : '',
+        (string)($inv['buyer_address'] ?? ''),
+        'Email: ' . ($inv['buyer_email'] ?? $app['email']),
+        'Tel: ' . ($inv['buyer_phone'] ?? $app['phone']),
+    ]) as $l) { $p->text(12, $y, $l, 8.6); $y += 5.1; }
+    foreach ([['Invoice no.', $no], ['Invoice date', date('d M Y', strtotime((string)$r['at']))], ['Previous invoice', $prev],
+              ['Lot no.', (string)(int)$app['auction_id']], ['Due date', 'Within 24 hours']] as $i => [$k, $v]) {
+        $p->label(115, 49 + $i * 5.3, $k);
+        $p->text(198, 49 + $i * 5.3, $v, 8.6, true, $ink, 'R');
+    }
+    $p->rect(115, 74, 83, 14, '#eef2f8', $line, 3, 0.6);
+    $p->label(156.5, 78.6, $full ? 'Balance due (full settlement)' : 'Top-up due', $muted, 'C');
+    $p->text(156.5, 85.4, $Z($r['topup']), 15, true, $navy, 'C');
+
+    $y = 92;
+    $p->rect(12, $y, 186, 8, $navy, null, 3);
+    $p->label(17, $y + 5.2, 'Description', '#ffffff');
+    $p->label(193, $y + 5.2, 'Total (ZAR)', '#ffffff', 'R');
+    $y += 15;
+    $p->text(17, $y, (string)$app['vehicle'], 11.3, true);
+    $p->text(193, $y, $R($r['price']), 9.8, true, $ink, 'R');
+    $specs = array_filter([
+        !empty($inv['vehicle_year']) ? 'Year: ' . $inv['vehicle_year'] : '',
+        !empty($inv['vehicle_mileage']) ? 'Mileage: ' . $inv['vehicle_mileage'] : '',
+        !empty($inv['vehicle_transmission']) ? 'Transmission: ' . ucfirst($inv['vehicle_transmission']) : '',
+        !empty($inv['vehicle_fuel']) ? 'Fuel: ' . ucfirst($inv['vehicle_fuel']) : '',
+        !empty($inv['vehicle_body']) ? 'Body: ' . $inv['vehicle_body'] : '',
+        !empty($inv['vehicle_colour']) ? 'Colour: ' . $inv['vehicle_colour'] : '',
+        'Lot: ' . (int)$app['auction_id'],
+    ]);
+    $y += 5.5;
+    $p->text(17, $y, implode('  ·  ', $specs), 7.8, false, $grey);
+    $y += 4.5;
+    $p->text(17, $y, ($full ? 'Full settlement' : 'Top-up to ' . (int)$r['percent'] . '%') . ' required by ' . $inst . ', the seller. Sold voetstoots; full DEKRA report viewable at our office.', 7.8, false, $grey);
+
+    $y = 136;
+    $p->label(12, $y, 'Note');
+    $note = 'We have received your commitment fee of ' . $R($r['paid']) . ' (' . (int)$r['paid_percent'] . '%, invoice ' . $prev . '). ' . $inst
+          . ($full ? ' requires full settlement on this vehicle, so this invoice is for the remaining ' . $R($r['topup']) . '.'
+                   : ' requires a commitment of ' . (int)$r['percent'] . '%, so this invoice is for the top-up of ' . $R($r['topup']) . '.')
+          . ' Once it is paid, you receive a buyer\'s code and a confirmed appointment booking time. Valid for 24 hours from issue.';
+    foreach (AhgPdf::wrap($note, 8.3, false, 88) as $i => $l) $p->text(12, $y + 5 + $i * 4.5, $l, 8.3);
+    $p->line(12, $y + 33, 84, $y + 33, $ink, 0.6);
+    $p->label(12, $y + 36.5, 'Authorised signature');
+    $p->label(12, $y + 40.3, COMPANY_TRADING_AS);
+
+    $tx = 106;
+    $p->text($tx, $y + 1, 'Vehicle price', 8.6, false, $grey);                                   $p->text(198, $y + 1, $R($r['price']), 8.6, true, $ink, 'R');
+    $p->line($tx, $y + 4, 198, $y + 4, $line, 0.6);
+    $p->text($tx, $y + 8.5, 'Less: commitment fee received (' . $prev . ')', 8.6, false, $grey);  $p->text(198, $y + 8.5, '-' . $R($r['paid']), 8.6, true, $ink, 'R');
+    $p->line($tx, $y + 11.5, 198, $y + 11.5, $line, 0.6);
+    $p->text($tx, $y + 16, $full ? 'Balance to settle in full (this invoice)' : 'Top-up (this invoice)', 8.6, true); $p->text(198, $y + 16, $R($r['topup']), 8.6, true, $ink, 'R');
+    $p->text($tx, $y + 21, 'Outstanding after this payment: ' . $R($r['balance_after']) . ($full ? ' (paid in full)' : ' (due after your test drive)'), 7.4, false, $muted);
+    $p->line($tx, $y + 25, 198, $y + 25, $navy, 1.6);
+    $p->text($tx, $y + 31.5, 'BALANCE DUE', 8.6, true, $navy);                                   $p->text(198, $y + 32, $Z($r['topup']), 15, true, $navy, 'R');
+
+    $y = 186;
+    $p->label(12, $y, 'What happens once payment is made');
+    regDrawSteps($p, $y + 2.5, [
+        ['Pay the balance', 'EFT the amount due, then email your P.O.P.'],
+        ['Payment confirmed', 'Cleared funds reflect in our bank account'],
+        ["Buyer's code", "Your buyer's code is issued once payment is made"],
+        ['Test drive & collection', 'Inspect, sign off, then collect the vehicle'],
+    ], 4);
+
+    $y = 214;
+    $p->rect(12, $y, 100, 40, '#f3f6fa', $line, 3, 0.6);
+    $p->label(17, $y + 6, 'Banking details');
+    $i = 0;
+    foreach (['Account Name' => $bank['bank_account_name'] ?? COMPANY_TRADING_AS, 'Bank' => $bank['bank_name'] ?? '', 'Account No.' => $bank['bank_account_no'] ?? '',
+              'Branch Code' => $bank['bank_branch_code'] ?? '', 'Reference' => trim($refName) . ' / ' . $no] as $k => $v) {
+        $p->text(17, $y + 12.5 + $i * 5.4, $k, 8.4, false, $grey); $p->text(46, $y + 12.5 + $i * 5.4, (string)$v, 8.4, true); $i++;
+    }
+    $instr = 'Please pay by EFT to the account shown, using the reference shown (your name and surname with the invoice number), and email proof of payment (P.O.P.) to '
+           . COMPANY_EMAIL . '. All amounts are in South African Rand. Ownership of the vehicle passes to the purchaser only once the full purchase price reflects in the seller\'s bank account.';
+    $lw = AhgPdf::width('Payment instructions. ', 7.9, true) / 2.834646;
+    $p->text(118, $y + 4, 'Payment instructions.', 7.9, true);
+    foreach (AhgPdf::wrap($instr, 7.9, false, 80, 80 - $lw) as $j => $l) $p->text($j === 0 ? 118 + $lw : 118, $y + 4 + $j * 4.3, $l, 7.9);
+    $p->rect(12, $y + 44, 186, 13, '#fff4e5', '#f0c98a', 3, 0.6);
+    $p->text(17, $y + 49.5, 'Protect yourself: pay only into the account on this invoice. Our banking details never change by email, SMS or WhatsApp.', 8, true, '#8a5a00');
+    $p->text(17, $y + 54, 'If anyone gives you different details, call us on ' . COMPANY_PHONE . ' before you pay.', 8, false, '#8a5a00');
+
+    $p->addPage();
+    $p->rect(12, 7, 186, 2.2, $navy, null, 1);
+    $y = 18;
+    $p->text(12, $y, 'TERMS & CONDITIONS', 12, true, $navy); $y += 8;
+    $terms = [
+      ['1. General.', 'This invoice is issued by ' . COMPANY_REGISTERED_NAME . ' (Pty) Ltd, trading as ' . COMPANY_TRADING_AS . '. All amounts are in South African Rand (ZAR). Value-Added Tax at the prevailing rate of 15% is reflected separately where applicable, together with any applicable fees.'],
+      ['2. Payment.', 'The full amount is payable by the due date via electronic funds transfer (EFT) into the banking details reflected above. The purchaser\'s name and surname must be used as the payment reference and proof of payment emailed to ' . COMPANY_EMAIL . '.'],
+      [$full ? '3. Full settlement.' : '3. Top-up.', $inst . ', the institution selling this vehicle, requires ' . ($full ? 'full settlement' : 'a commitment of ' . (int)$r['percent'] . '%') . ' for a sale before the auction. This invoice is for the balance after the commitment fee received on invoice ' . $prev . '. It is valid for 24 hours; the vehicle stays reserved in the purchaser\'s name in that time. Once payment is verified, the purchaser receives a buyer\'s code and books the test drive and inspection at our premises, and then signs off the final decision.'],
+      ['4. Ownership & Risk.', 'Ownership and risk in the vehicle pass to the purchaser only once the full purchase price has been received and reflects as cleared funds in the seller\'s bank account.'],
+      ['5. Voetstoots.', 'The vehicle is sold voetstoots (as-is).'],
+      ['6. Roadworthy & Registration.', 'The seller will provide all documentation reasonably required to effect the change of ownership. A DEKRA and/or roadworthy certificate is provided where applicable. The full DEKRA report is viewed at our premises and is not sent by email or WhatsApp.'],
+      ['7. Warranty.', 'Any mechanical or electronic warranty applies only to the extent expressly stated on this invoice. Save as required by law, no further warranties are given or implied.'],
+      ['8. Delivery.', 'The vehicle is handed over or delivered once the full purchase price reflects. Delivery arrangements are as agreed in writing between the parties.'],
+      ['9. Refunds.', 'If the purchaser does not go ahead, or cancels after the test drive and inspection, the amounts paid are refunded to the original paying account within 3 to 5 business days, less ' . $R(PA_REFUND_FEE) . ' for administration and bank charges.'],
+      ['10. Governing Law.', 'This agreement and any dispute arising from it are governed by and construed in accordance with the laws of the Republic of South Africa.'],
+    ];
+    $lh = 8.2 * 1.6 / 2.834646;
+    foreach ($terms as [$lead, $t]) {
+        $lw = AhgPdf::width($lead . ' ', 8.2, true) / 2.834646;
+        $ls = AhgPdf::wrap($t, 8.2, false, 186, 186 - $lw);
+        $p->text(12, $y, $lead, 8.2, true);
+        foreach ($ls as $k => $l) $p->text($k === 0 ? 12 + $lw : 12, $y + $k * $lh, $l, 8.2);
+        $y += count($ls) * $lh + 2.6;
+    }
+    $y += 6;
+    $p->text(12, $y, 'VERIFY OUR COMPANY DETAILS', 12, true, $navy); $y += 5;
+    $p->text(12, $y, 'Check these details against the CIPC and SARS records before you pay us.', 8.2, false, $muted); $y += 4;
+    foreach ([['Registered name', COMPANY_REGISTERED_NAME . ' (Pty) Ltd, trading as ' . COMPANY_TRADING_AS], ['Registration no.', COMPANY_REG_NO . ' (registered ' . COMPANY_REG_DATE . ')'],
+              ['SARS tax no.', COMPANY_SARS_NO], ['Address', COMPANY_ADDRESS], ['Phone', COMPANY_PHONE], ['Email', COMPANY_EMAIL]] as [$k, $v]) {
+        $p->text(12, $y + 4, $k, 8.6, false, $grey); $p->text(60, $y + 4, $v, 8.6, true);
+        $p->line(12, $y + 6.2, 198, $y + 6.2, $line, 0.5); $y += 6.8;
+    }
+    return $p->output();
+}
+
+function paTopupInvoiceFile(array $app): string {
+    try {
+        $path = finUploadDir((int)$app['id']) . 'topup_invoice_' . preg_replace('/[^A-Za-z0-9-]/', '', paTopupInvoiceNo($app)) . '.pdf';
+        return @file_put_contents($path, paTopupInvoicePdf($app)) ? $path : '';
+    } catch (Throwable $e) {
+        error_log('[AHG] top-up invoice PDF: ' . $e->getMessage());
         return '';
     }
 }

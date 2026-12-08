@@ -267,6 +267,14 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
   Live or Upcoming, and lots whose end time has passed, the same as client bids. Before, only
   "closed" was blocked, so a late office bid could change the winner after the close.
 
+### 3.14 Bank decline email now carries the invoice PDF
+- When admin records that the bank declined a paid commitment (Applications → Commitment declined),
+  the client's email now has two PDFs: the Commitment Declined letter and a **Settlement invoice**
+  (full settlement) or **Top-up invoice** (higher %), for the amount still to pay.
+- Invoice number = original invoice + `-T` (e.g. AHG-20261203-01-T); banking details from Settings.
+  `paTopupInvoicePdf()` / `paTopupInvoiceFile()` in `commitment_letter_pdf.php`. The letter and the
+  email both refer to the attached invoice.
+
 ---
 
 ## 4. Testing notes

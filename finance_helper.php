@@ -1018,7 +1018,12 @@ function paReviewDecline(array &$app, string $institution, int $percent, string 
     finLog($app, 'Commitment declined by ' . $institution . ' (requires ' . ($f['percent'] >= 100 ? 'full settlement' : $f['percent'] . '%')
         . '); top-up ' . formatRand($f['topup']) . ' or refund', $by);
     require_once __DIR__ . '/commitment_letter_pdf.php';
+    $app['details']['review']['invoice_no'] = paTopupInvoiceNo($app);
     $letter = paCommitmentDeclinedFile($app);
+    $topInv = paTopupInvoiceFile($app);
+    $files = array_filter([$letter => 'AHG Commitment Declined Letter ' . finRef($app) . '.pdf',
+                           $topInv => 'AHG ' . ($f['percent'] >= 100 ? 'Settlement' : 'Top-up') . ' Invoice ' . $app['details']['review']['invoice_no'] . '.pdf'],
+                          fn($v, $k) => $k !== '', ARRAY_FILTER_USE_BOTH);
     $full = $f['percent'] >= 100;
     $R = fn($n) => formatRand((float)$n);
     // Sent at once (not via the Outbox): the admin chose this after checking the payment.
@@ -1033,13 +1038,13 @@ function paReviewDecline(array &$app, string $institution, int $percent, string 
         . '<p><strong>Top-up to go ahead:</strong> ' . e($R($f['topup'])) . '</p>'
         . ($app['details']['review']['note'] !== '' ? '<p><strong>Note from our team:</strong> ' . e($app['details']['review']['note']) . '</p>' : '') . '</div>'
         . '<p><strong>You decide:</strong></p><ul>'
-        . '<li><strong>Go ahead</strong> — pay the top-up. It comes off the price; it is not an extra cost. Your Buyer Code follows once it reflects.</li>'
+        . '<li><strong>Go ahead</strong> — pay the top-up' . ($topInv ? ' using the attached invoice ' . e($app['details']['review']['invoice_no']) . ' (valid for 24 hours)' : '') . '. It comes off the price; it is not an extra cost. Your Buyer Code follows once it reflects.</li>'
         . '<li><strong>Do not go ahead</strong> — your commitment fee is refunded to the account you paid from within 3 to 5 business days, less '
         . e($R(PA_REFUND_FEE)) . ' for administration and bank charges.</li></ul>'
         . '<p>Choose on your request page with the button below. The vehicle stays reserved in your name while you decide.</p>'
-        . ($letter ? '<p>Our letter with the details is attached.</p>' : '')
+        . ($letter || $topInv ? '<p>Attached: ' . implode(' and ', array_filter([$letter ? 'our letter with the details' : '', $topInv ? 'your ' . ($full ? 'settlement' : 'top-up') . ' invoice' : ''])) . '.</p>' : '')
         . '<p style="font-size:13px;color:#666;">Pay only into the account on your official invoice. Our banking details never change by email, SMS or WhatsApp.</p>',
-        'Choose on My Request Page', 'review', 'commitment_declined', $letter ? [$letter => 'AHG Commitment Declined Letter ' . finRef($app) . '.pdf'] : []));
+        'Choose on My Request Page', 'review', 'commitment_declined', $files));
     finRecordMail($app, 'Commitment declined letter', $ok);
     if (!$ok) return 'Saved, but the Commitment Declined email could not be sent. Check the mail settings and contact the client.';
     return '';
