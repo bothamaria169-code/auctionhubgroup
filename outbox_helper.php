@@ -22,12 +22,12 @@ const OUTBOX_HOLD_KINDS = [
     'refund_rejected'  => 'Refund declined',
     'auction_winner'   => 'You won (auction close)',
     'auction_won'      => 'You won (manual sale)',
+    'declination'      => 'Letter of Decline',
 ];
 
-// Not held (Dec 2026): the Buyer Code ('buyer_code') and the pre-auction decline
-// ('declination') emails. They are only sent when an admin presses "Approve & Send
-// Buyer Code" or "Decline & Send Letter" after checking the payment, so that press
-// IS the approval and the email goes out at once.
+// Every email with a document (letter, invoice PDF) waits here for an admin to press Send.
+// Not held: the Buyer Code email ('buyer_code', no document) — it goes out when an admin
+// presses "Approve & Send Buyer Code" after checking the payment.
 
 /**
  * Run $fn with the Outbox bypassed: emails it sends go straight to the client.

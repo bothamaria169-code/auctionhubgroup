@@ -152,7 +152,7 @@ switch ($action) {
         break;
     case 'pa_review_decline':
         $err = $isFin ? 'Not a pre-auction request.' : paReviewDecline($app, (string)($_POST['institution'] ?? ''), (int)($_POST['percent'] ?? 0), $note, $by);
-        $done = 'The apology email and Commitment Declined letter have been sent to the client. The vehicle stays reserved while they decide.';
+        $done = 'The apology email and Commitment Declined letter are in the Outbox — check them and press Send. The vehicle stays reserved while the client decides.';
         break;
     case 'pa_review_topup':
         $err = $isFin ? 'Not a pre-auction request.'

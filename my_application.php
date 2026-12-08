@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($err === '') {
             finSave($app);
             finFlash('success', ($app['details']['review']['status'] ?? '') === 'topup_requested'
-                ? (!empty($app['details']['review']['invoice_sent']) ? 'Thank you. Your top-up invoice has been emailed to you; it shows the commitment fee you already paid. Your Buyer Code follows once it reflects.' : 'Thank you. Our team will send your top-up invoice shortly. Your Buyer Code follows once it reflects.')
+                ? (!empty($app['details']['review']['invoice_sent']) ? 'Thank you. Your top-up invoice will be emailed to you shortly; it shows the commitment fee you already paid. Your Buyer Code follows once it reflects.' : 'Thank you. Our team will send your top-up invoice shortly. Your Buyer Code follows once it reflects.')
                 : 'Thank you. We are processing the refund of your commitment fee to the account you paid from.');
         } else {
             finFlash('error', e($err));
@@ -302,7 +302,7 @@ finHero($isFin ? '<i class="fas fa-hand-holding-dollar"></i> Finance · ' . e(fi
                 </form>
                 <p style="font-size:.82rem;margin:.5rem 0 0">The top-up comes off the price; it is not an extra cost. A refund is paid to the account you paid from within 3 to 5 business days, less <?= e(formatRand(PA_REFUND_FEE)) ?> for administration and bank charges.</p>
               <?php elseif ($rv['status'] === 'topup_requested'): ?>
-                <p style="margin:.5rem 0 0"><i class="fas fa-hourglass-half"></i> You chose to go ahead. Your top-up invoice<?= !empty($rv['invoice_no']) ? ' ' . e($rv['invoice_no']) : '' ?> for <?= e(formatRand($rv['topup'])) ?><?= !empty($rv['invoice_sent']) ? ' was emailed to you' : ' is on its way' ?>; your Buyer Code follows once it reflects.</p>
+                <p style="margin:.5rem 0 0"><i class="fas fa-hourglass-half"></i> You chose to go ahead. Your top-up invoice<?= !empty($rv['invoice_no']) ? ' ' . e($rv['invoice_no']) : '' ?> for <?= e(formatRand($rv['topup'])) ?><?= ' is on its way by email' ?>; your Buyer Code follows once it reflects.</p>
               <?php else: ?>
                 <p style="margin:.5rem 0 0"><i class="fas fa-hourglass-half"></i> You chose not to go ahead. We are processing your refund.</p>
               <?php endif; ?>

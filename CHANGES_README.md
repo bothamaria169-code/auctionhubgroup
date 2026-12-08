@@ -268,13 +268,16 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
   "closed" was blocked, so a late office bid could change the winner after the close.
 
 ### 3.14 Bank decline: letter first, then the top-up invoice
-1. Admin records the bank decline (Applications → Commitment declined): the client is emailed an
-   apology with the **Commitment Declined letter PDF** only.
+1. Admin records the bank decline (Applications → Commitment declined): the apology with the
+   **Commitment Declined letter PDF** goes to the **Outbox**; admin checks it and presses Send.
 2. The client chooses **Go ahead** on their request page: a **Settlement invoice** (full) or
-   **Top-up invoice** (higher %) PDF is emailed at once. It shows the vehicle price, the commitment
+   **Top-up invoice** (higher %) PDF is made and put in the **Outbox** for admin to check and Send. It shows the vehicle price, the commitment
    fee already received (with its invoice number) and the amount still to pay; valid 24 hours.
-   Number = original invoice + `-T`; banking details from Settings. Admin is told it went out
-   (or that it failed). Choosing refund works as before.
+   Number = original invoice + `-T`; banking details from Settings. Admin gets an office email that
+   it is waiting in the Outbox. Choosing refund works as before.
+- **Outbox rule (Dec 2026):** every client email that carries a document waits in the Outbox,
+  including the Letter of Decline (`declination` added to `OUTBOX_HOLD_KINDS`, now linked to its
+  request). Only the Buyer Code email (no document) still goes out when admin approves.
 - `paTopupInvoicePdf()` / `paTopupInvoiceFile()` in `commitment_letter_pdf.php`; sent from
   `paReviewChoose()` in `finance_helper.php`.
 

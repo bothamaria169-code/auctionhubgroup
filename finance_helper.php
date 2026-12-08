@@ -1024,8 +1024,8 @@ function paReviewDecline(array &$app, string $institution, int $percent, string 
     $files = $letter ? [$letter => 'AHG Commitment Declined Letter ' . finRef($app) . '.pdf'] : [];
     $full = $f['percent'] >= 100;
     $R = fn($n) => formatRand((float)$n);
-    // Sent at once (not via the Outbox): the admin chose this after checking the payment.
-    $ok = outboxSendNow(fn() => finMailClient($app, 'About your pre-auction commitment',
+    // Held in the Outbox with the letter: an admin checks it and presses Send.
+    $ok = finMailClient($app, 'About your pre-auction commitment',
         '<p>Thank you for your commitment payment of <strong>' . e($R($f['paid'])) . '</strong> for the <strong>' . e($app['vehicle'])
         . '</strong>. It has been received and is safe and recorded in your name.</p>'
         . '<p>We are sorry to let you know that we are unable to accept this commitment: the vehicle is sold on behalf of <strong>' . e($institution)
@@ -1042,9 +1042,9 @@ function paReviewDecline(array &$app, string $institution, int $percent, string 
         . '<p>Choose on your request page with the button below. The vehicle stays reserved in your name while you decide.</p>'
         . ($letter ? '<p>Our letter with the details is attached.</p>' : '')
         . '<p style="font-size:13px;color:#666;">Pay only into the account on your official invoice. Our banking details never change by email, SMS or WhatsApp.</p>',
-        'Choose on My Request Page', 'review', 'commitment_declined', $files));
+        'Choose on My Request Page', 'review', 'commitment_declined', $files);
     finRecordMail($app, 'Commitment declined letter', $ok);
-    if (!$ok) return 'Saved, but the Commitment Declined email could not be sent. Check the mail settings and contact the client.';
+    if (!$ok) return 'Saved, but the Commitment Declined email could not be prepared. Check the mail settings and contact the client.';
     return '';
 }
 
@@ -1067,8 +1067,8 @@ function paReviewChoose(array &$app, string $choice): string {
         $app['details']['review']['invoice_no'] = $no;
         $file = paTopupInvoiceFile($app);
         $kind = $full ? 'settlement' : 'top-up';
-        // Sent at once (not held in the Outbox): the figures were set by the admin when recording the decline.
-        $ok = $file !== '' && outboxSendNow(fn() => finMailClient($app, 'Your ' . $kind . ' invoice ' . $no . ' — valid for 24 hours',
+        // Held in the Outbox with the invoice PDF: an admin checks it and presses Send.
+        $ok = $file !== '' && finMailClient($app, 'Your ' . $kind . ' invoice ' . $no . ' — valid for 24 hours',
             '<p>Thank you for choosing to go ahead with the <strong>' . e($app['vehicle']) . '</strong>.</p>'
             . '<div class="highlight-box"><p><strong>Vehicle price:</strong> ' . e(formatRand($rv['price'])) . '</p>'
             . '<p><strong>Commitment fee received:</strong> ' . e(formatRand($rv['paid'])) . ' — thank you</p>'
@@ -1077,12 +1077,12 @@ function paReviewChoose(array &$app, string $choice): string {
             . '<p>Your ' . $kind . ' invoice <strong>' . e($no) . '</strong> is attached. Please pay it within 24 hours and email your proof of payment to ' . e(COMPANY_EMAIL)
             . '. It comes off the price; it is not an extra cost. Your Buyer Code follows once it reflects, and we book your test drive and inspection at our office.</p>'
             . '<p style="font-size:13px;color:#666;">Pay only into the account on your official invoice. Our banking details never change by email, SMS or WhatsApp.</p>',
-            'Follow my request', 'review', 'topup_invoice', [$file => 'AHG ' . ($full ? 'Settlement' : 'Top-up') . ' Invoice ' . $no . '.pdf']));
+            'Follow my request', 'review', 'topup_invoice', [$file => 'AHG ' . ($full ? 'Settlement' : 'Top-up') . ' Invoice ' . $no . '.pdf']);
         $app['details']['review']['invoice_sent'] = $ok;
         finRecordMail($app, ucfirst($kind) . ' invoice ' . $no, $ok);
         finMailOffice($app, $ok
-            ? 'Commitment declined — client is going ahead: ' . $kind . ' invoice ' . $no . ' for ' . formatRand($amount) . ' was emailed to them. Mark it paid once it reflects.'
-            : 'Commitment declined — client is going ahead, but the ' . $kind . ' invoice for ' . formatRand($amount) . ' could NOT be emailed. Send it to the client.');
+            ? 'Commitment declined — client is going ahead: ' . $kind . ' invoice ' . $no . ' for ' . formatRand($amount) . ' is in the Outbox. Check it and press Send, then mark it paid once it reflects.'
+            : 'Commitment declined — client is going ahead, but the ' . $kind . ' invoice for ' . formatRand($amount) . ' could NOT be prepared. Send it to the client.');
     } else {
         finMailOffice($app, 'Commitment declined — client is not going ahead: refund ' . formatRand($amount) . ' less ' . formatRand(PA_REFUND_FEE));
     }
@@ -1145,7 +1145,8 @@ function paDecline(array &$app, string $reason, string $by, array $reasons = [])
         $letter = paDeclineLetterFile($app, $reasons, $reason, true);
         $sent = null;
         if ($inv['buyer_email']) {
-            // Sent at once: the admin chose to decline after checking the payment (apology email + Letter of Decline PDF).
+            // Held in the Outbox (apology email + Letter of Decline PDF), linked to this request: an admin checks it and presses Send.
+            if (function_exists('outboxContext')) outboxContext(['app_id' => (int)$app['id'], 'title' => 'Letter of Decline', 'tag' => 'declined']);
             $sent = sendDeclinationEmail(['buyer_name' => $inv['buyer_name'], 'buyer_email' => $inv['buyer_email'],
                 'invoice_number' => $inv['invoice_number'], 'vehicle_description' => $inv['vehicle_description'], 'reason' => $words,
                 'attach' => $letter ? [$letter => 'AHG Letter of Decline ' . finRef($app) . '.pdf'] : []]);
@@ -1887,7 +1888,7 @@ function finAdminWhatsAppText(array $app): string {
             'invoiced'  => "Your commitment-fee invoice has been sent to your email. It is valid for 24 hours.\n\nNext steps:\n1. Pay by EFT using the reference on the invoice\n2. Upload your proof of payment here: $link\n\nOnce payment is verified you receive your Buyer Code and we book your test drive.",
             'pop_uploaded' => match ($app['details']['review']['status'] ?? '') {
                 'declined' => "We are sorry: " . ($app['details']['review']['institution'] ?? 'the financial institution') . " requires " . ((int)($app['details']['review']['percent'] ?? 0) >= 100 ? 'full settlement' : (int)($app['details']['review']['percent'] ?? 0) . '%') . " on this vehicle, so we could not accept your commitment yet. Your payment is safe in your name and the vehicle stays reserved.\n\nYou decide on your request page:\n1. Go ahead: top up " . formatRand((float)($app['details']['review']['topup'] ?? 0)) . " (it comes off the price)\n2. Do not go ahead: refund of your commitment fee\n\n$link",
-                'topup_requested' => "Thank you for choosing to go ahead. Your top-up invoice for " . formatRand((float)($app['details']['review']['topup'] ?? 0)) . " was emailed to you; it shows the commitment fee you already paid. Your Buyer Code follows once it reflects.",
+                'topup_requested' => "Thank you for choosing to go ahead. Your top-up invoice for " . formatRand((float)($app['details']['review']['topup'] ?? 0)) . " will be emailed to you shortly; it shows the commitment fee you already paid. Your Buyer Code follows once it reflects.",
                 'refund_requested' => "Thank you. We are processing the refund of your commitment fee to the account you paid from (3 to 5 business days, less " . formatRand(PA_REFUND_FEE) . " admin and bank charges).",
                 default => "Thank you, we have your proof of payment. We are verifying it and will send your Buyer Code as soon as the funds reflect.",
             },
