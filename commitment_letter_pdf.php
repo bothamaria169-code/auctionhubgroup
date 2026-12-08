@@ -402,7 +402,7 @@ function paCommitmentDeclinedPdf(array $app): string {
 
     $heading('Your two choices — you decide');
     $bullets([
-        ['Go ahead:', 'pay the top-up of ' . $R($r['topup']) . ' using the attached invoice' . (!empty($r['invoice_no']) ? ' ' . $r['invoice_no'] : '') . ' (valid for 24 hours). It comes off the price; it is not an extra cost. Once it reflects, your Buyer Code is issued and we book your test drive and inspection at our office'
+        ['Go ahead:', 'choose "Go ahead" on your request page and we email your ' . ($full ? 'settlement' : 'top-up') . ' invoice for ' . $R($r['topup']) . ', showing the ' . $R($r['paid']) . ' you have already paid. Pay it within 24 hours. It comes off the price; it is not an extra cost. Once it reflects, your Buyer Code is issued and we book your test drive and inspection at our office'
             . ($full ? '.' : '. The balance of ' . $R($r['balance_after']) . ' is only due once you sign off your final decision after the test drive.')],
         ['Do not go ahead:', 'your commitment fee is refunded to the account you paid from within 3 to 5 business days, less ' . $R(PA_REFUND_FEE) . ' for administration and bank charges.'],
     ], true);
@@ -489,7 +489,7 @@ function paTopupInvoicePdf(array $app): string {
         'Email: ' . ($inv['buyer_email'] ?? $app['email']),
         'Tel: ' . ($inv['buyer_phone'] ?? $app['phone']),
     ]) as $l) { $p->text(12, $y, $l, 8.6); $y += 5.1; }
-    foreach ([['Invoice no.', $no], ['Invoice date', date('d M Y', strtotime((string)$r['at']))], ['Previous invoice', $prev],
+    foreach ([['Invoice no.', $no], ['Invoice date', date('d M Y', strtotime((string)($r['chosen_at'] ?? $r['at'])))], ['Previous invoice', $prev],
               ['Lot no.', (string)(int)$app['auction_id']], ['Due date', 'Within 24 hours']] as $i => [$k, $v]) {
         $p->label(115, 49 + $i * 5.3, $k);
         $p->text(198, 49 + $i * 5.3, $v, 8.6, true, $ink, 'R');

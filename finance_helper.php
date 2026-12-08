@@ -1020,10 +1020,8 @@ function paReviewDecline(array &$app, string $institution, int $percent, string 
     require_once __DIR__ . '/commitment_letter_pdf.php';
     $app['details']['review']['invoice_no'] = paTopupInvoiceNo($app);
     $letter = paCommitmentDeclinedFile($app);
-    $topInv = paTopupInvoiceFile($app);
-    $files = array_filter([$letter => 'AHG Commitment Declined Letter ' . finRef($app) . '.pdf',
-                           $topInv => 'AHG ' . ($f['percent'] >= 100 ? 'Settlement' : 'Top-up') . ' Invoice ' . $app['details']['review']['invoice_no'] . '.pdf'],
-                          fn($v, $k) => $k !== '', ARRAY_FILTER_USE_BOTH);
+    // Step 1: the letter only. The top-up invoice follows once the client chooses "Go ahead" (paReviewChoose).
+    $files = $letter ? [$letter => 'AHG Commitment Declined Letter ' . finRef($app) . '.pdf'] : [];
     $full = $f['percent'] >= 100;
     $R = fn($n) => formatRand((float)$n);
     // Sent at once (not via the Outbox): the admin chose this after checking the payment.
@@ -1038,11 +1036,11 @@ function paReviewDecline(array &$app, string $institution, int $percent, string 
         . '<p><strong>Top-up to go ahead:</strong> ' . e($R($f['topup'])) . '</p>'
         . ($app['details']['review']['note'] !== '' ? '<p><strong>Note from our team:</strong> ' . e($app['details']['review']['note']) . '</p>' : '') . '</div>'
         . '<p><strong>You decide:</strong></p><ul>'
-        . '<li><strong>Go ahead</strong> — pay the top-up' . ($topInv ? ' using the attached invoice ' . e($app['details']['review']['invoice_no']) . ' (valid for 24 hours)' : '') . '. It comes off the price; it is not an extra cost. Your Buyer Code follows once it reflects.</li>'
+        . '<li><strong>Go ahead</strong> — choose it on your request page and we email your ' . ($full ? 'settlement' : 'top-up') . ' invoice for ' . e($R($f['topup'])) . ', showing the ' . e($R($f['paid'])) . ' you have already paid. It comes off the price; it is not an extra cost. Your Buyer Code follows once it reflects.</li>'
         . '<li><strong>Do not go ahead</strong> — your commitment fee is refunded to the account you paid from within 3 to 5 business days, less '
         . e($R(PA_REFUND_FEE)) . ' for administration and bank charges.</li></ul>'
         . '<p>Choose on your request page with the button below. The vehicle stays reserved in your name while you decide.</p>'
-        . ($letter || $topInv ? '<p>Attached: ' . implode(' and ', array_filter([$letter ? 'our letter with the details' : '', $topInv ? 'your ' . ($full ? 'settlement' : 'top-up') . ' invoice' : ''])) . '.</p>' : '')
+        . ($letter ? '<p>Our letter with the details is attached.</p>' : '')
         . '<p style="font-size:13px;color:#666;">Pay only into the account on your official invoice. Our banking details never change by email, SMS or WhatsApp.</p>',
         'Choose on My Request Page', 'review', 'commitment_declined', $files));
     finRecordMail($app, 'Commitment declined letter', $ok);
@@ -1060,9 +1058,34 @@ function paReviewChoose(array &$app, string $choice): string {
     $amount = $choice === 'topup' ? $r['topup'] : $r['paid'];
     unset($r);
     finLog($app, $choice === 'topup' ? 'Chose to go ahead: top-up of ' . formatRand($amount) : 'Chose not to go ahead: refund of the commitment fee');
-    finMailOffice($app, $choice === 'topup'
-        ? 'Commitment declined — client is going ahead: send the top-up invoice for ' . formatRand($amount)
-        : 'Commitment declined — client is not going ahead: refund ' . formatRand($amount) . ' less ' . formatRand(PA_REFUND_FEE));
+    if ($choice === 'topup') {
+        // Step 2: the top-up / settlement invoice, acknowledging the commitment fee already paid
+        require_once __DIR__ . '/commitment_letter_pdf.php';
+        $rv   = $app['details']['review'];
+        $full = (int)$rv['percent'] >= 100;
+        $no   = paTopupInvoiceNo($app);
+        $app['details']['review']['invoice_no'] = $no;
+        $file = paTopupInvoiceFile($app);
+        $kind = $full ? 'settlement' : 'top-up';
+        // Sent at once (not held in the Outbox): the figures were set by the admin when recording the decline.
+        $ok = $file !== '' && outboxSendNow(fn() => finMailClient($app, 'Your ' . $kind . ' invoice ' . $no . ' — valid for 24 hours',
+            '<p>Thank you for choosing to go ahead with the <strong>' . e($app['vehicle']) . '</strong>.</p>'
+            . '<div class="highlight-box"><p><strong>Vehicle price:</strong> ' . e(formatRand($rv['price'])) . '</p>'
+            . '<p><strong>Commitment fee received:</strong> ' . e(formatRand($rv['paid'])) . ' — thank you</p>'
+            . '<p><strong>' . ($full ? 'Balance to settle in full' : 'Top-up to ' . (int)$rv['percent'] . '%') . ':</strong> <span class="gold">' . e(formatRand($rv['topup'])) . '</span></p>'
+            . ($full ? '' : '<p><strong>Balance after your test drive:</strong> ' . e(formatRand($rv['balance_after'])) . '</p>') . '</div>'
+            . '<p>Your ' . $kind . ' invoice <strong>' . e($no) . '</strong> is attached. Please pay it within 24 hours and email your proof of payment to ' . e(COMPANY_EMAIL)
+            . '. It comes off the price; it is not an extra cost. Your Buyer Code follows once it reflects, and we book your test drive and inspection at our office.</p>'
+            . '<p style="font-size:13px;color:#666;">Pay only into the account on your official invoice. Our banking details never change by email, SMS or WhatsApp.</p>',
+            'Follow my request', 'review', 'topup_invoice', [$file => 'AHG ' . ($full ? 'Settlement' : 'Top-up') . ' Invoice ' . $no . '.pdf']));
+        $app['details']['review']['invoice_sent'] = $ok;
+        finRecordMail($app, ucfirst($kind) . ' invoice ' . $no, $ok);
+        finMailOffice($app, $ok
+            ? 'Commitment declined — client is going ahead: ' . $kind . ' invoice ' . $no . ' for ' . formatRand($amount) . ' was emailed to them. Mark it paid once it reflects.'
+            : 'Commitment declined — client is going ahead, but the ' . $kind . ' invoice for ' . formatRand($amount) . ' could NOT be emailed. Send it to the client.');
+    } else {
+        finMailOffice($app, 'Commitment declined — client is not going ahead: refund ' . formatRand($amount) . ' less ' . formatRand(PA_REFUND_FEE));
+    }
     return '';
 }
 
@@ -1864,7 +1887,7 @@ function finAdminWhatsAppText(array $app): string {
             'invoiced'  => "Your commitment-fee invoice has been sent to your email. It is valid for 24 hours.\n\nNext steps:\n1. Pay by EFT using the reference on the invoice\n2. Upload your proof of payment here: $link\n\nOnce payment is verified you receive your Buyer Code and we book your test drive.",
             'pop_uploaded' => match ($app['details']['review']['status'] ?? '') {
                 'declined' => "We are sorry: " . ($app['details']['review']['institution'] ?? 'the financial institution') . " requires " . ((int)($app['details']['review']['percent'] ?? 0) >= 100 ? 'full settlement' : (int)($app['details']['review']['percent'] ?? 0) . '%') . " on this vehicle, so we could not accept your commitment yet. Your payment is safe in your name and the vehicle stays reserved.\n\nYou decide on your request page:\n1. Go ahead: top up " . formatRand((float)($app['details']['review']['topup'] ?? 0)) . " (it comes off the price)\n2. Do not go ahead: refund of your commitment fee\n\n$link",
-                'topup_requested' => "Thank you for choosing to go ahead. We are sending your top-up invoice for " . formatRand((float)($app['details']['review']['topup'] ?? 0)) . ". Your Buyer Code follows once it reflects.",
+                'topup_requested' => "Thank you for choosing to go ahead. Your top-up invoice for " . formatRand((float)($app['details']['review']['topup'] ?? 0)) . " was emailed to you; it shows the commitment fee you already paid. Your Buyer Code follows once it reflects.",
                 'refund_requested' => "Thank you. We are processing the refund of your commitment fee to the account you paid from (3 to 5 business days, less " . formatRand(PA_REFUND_FEE) . " admin and bank charges).",
                 default => "Thank you, we have your proof of payment. We are verifying it and will send your Buyer Code as soon as the funds reflect.",
             },
