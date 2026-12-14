@@ -15,12 +15,16 @@ $ldTopic = isset(LEAD_TOPICS[$_GET['topic'] ?? '']) ? $_GET['topic'] : '';
 // Load enough history for every range count, then keep the chosen range.
 $ldEvery = leadPeople(0, leadRangeEarliest($ldRange));
 $ldInRange = fn($p) => $p['at'] >= $ldRange['start'] && $p['at'] < $ldRange['end'];
-$ldAll = $ldTopic !== '' ? array_values(array_filter($ldEvery, fn($p) => $p['topic'] === $ldTopic)) : $ldEvery;
+// A person shows on every desk they enquired on; on a desk the card leads with that desk's enquiry.
+$ldAll = $ldTopic === '' ? $ldEvery : array_values(array_map(
+    fn($p) => isset($p['desk_detail'][$ldTopic]) ? array_merge($p, ['detail' => $p['desk_detail'][$ldTopic]['detail'], 'at' => $p['desk_detail'][$ldTopic]['at']]) : $p,
+    array_filter($ldEvery, fn($p) => in_array($ldTopic, $p['topics'], true))));
+usort($ldAll, fn($a, $b) => strcmp($b['at'], $a['at']));
 $ldRangeCounts = leadRangeCounts(array_column($ldAll, 'at'), $ldRange);
 $ldPeople = array_values(array_filter($ldAll, $ldInRange));
 if ($ldRange['sort'] === 'oldest') $ldPeople = array_reverse($ldPeople);
 $ldTopicCounts = array_fill_keys(array_keys(LEAD_TOPICS), 0);
-foreach (array_filter($ldEvery, $ldInRange) as $p) $ldTopicCounts[$p['topic']]++;
+foreach (array_filter($ldEvery, $ldInRange) as $p) foreach ($p['topics'] as $t) $ldTopicCounts[$t]++;
 $ldBase = 'tab=leads' . ($ldTopic !== '' ? '&topic=' . $ldTopic : '');
 $ldStageCounts = array_fill_keys(array_keys(LEAD_STAGES), 0);
 $ldTypeCounts  = array_fill_keys(array_keys(LEAD_TYPES), 0);
@@ -131,6 +135,7 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
           <span class="ld-type ld-type-<?= $p['type'] ?>"><i class="fas <?= $typeIcon ?>"></i> <?= $typeLabel ?></span>
           <span class="ld-when"><i class="far fa-clock"></i> <?= e(leadDateTime($p['at'])) ?> (<?= leadTimeAgo($p['at']) ?>)</span>
           <?php if ($p['bidder_status'] === 'verified_bidder'): ?><span class="ld-badge-ok"><i class="fas fa-check"></i> Verified bidder</span><?php endif; ?>
+          <?php foreach (array_diff($p['topics'], [$ldTopic]) as $ot): if ($ldTopic === '' && count($p['topics']) < 2) break; ?><a class="ld-desk" href="?tab=leads&amp;topic=<?= e($ot) ?>"><?= e(LEAD_TOPICS[$ot]) ?></a><?php endforeach; ?>
         </div>
       </div>
       <span class="ld-stage-pill"><i class="fas <?= $ldStageIcon[$p['stage']] ?>"></i> <?= LEAD_STAGES[$p['stage']] ?></span>
@@ -190,6 +195,7 @@ $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'call
         <button type="button" class="ld-btn ld-btn-email" data-act="email"><i class="fas fa-envelope"></i><span>Email</span></button>
       <?php endif; ?>
       <button type="button" class="ld-btn ld-btn-log" data-act="log"><i class="fas fa-clipboard-check"></i><span>Log call</span></button>
+      <a class="ld-btn ld-btn-file" href="admin_client.php?<?= e(http_build_query(array_filter(['email' => $p['email'], 'phone' => $p['phone'], 'name' => $p['name']]))) ?>"><i class="fas fa-folder-open"></i><span>Client file</span></a>
       <?php if ($p['user_id']): ?>
         <a class="ld-btn" href="?tab=users&usearch=<?= urlencode((string)($p['email'] ?: $p['phone'])) ?>"><i class="fas fa-user"></i><span>Account</span></a>
       <?php endif; ?>

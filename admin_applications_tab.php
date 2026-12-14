@@ -130,6 +130,22 @@ $faForm = fn(int $id, string $action, string $inner, string $btn, string $cls = 
 .fa2-table tr.fa2-day:hover td { background:#f1f5f9; }
 .fa2-sel { width:36px; }
 .fa2-del { color:#a31515; border-color:#f0c2c2; }
+/* Phones: each application is a tappable card instead of a wide table */
+@media (max-width:640px) {
+  .fa2-table thead { display:none; }
+  .fa2-table, .fa2-table tbody { display:block; }
+  .fa2-table tr { display:grid; grid-template-columns:1fr auto; gap:.15rem .75rem; padding:.8rem .9rem; border-bottom:1px solid #e6edf5; position:relative; }
+  .fa2-table td { display:block; padding:0; border:0; }
+  .fa2-table td.fa2-sel { position:absolute; right:.6rem; bottom:.7rem; width:auto; }
+  .fa2-table td:nth-child(2) { grid-column:1; } .fa2-table td:nth-child(3) { grid-column:1; }
+  .fa2-table td:nth-child(4), .fa2-table td:nth-child(5) { grid-column:1; font-size:.84rem; }
+  .fa2-table td:nth-child(6) { grid-column:2; grid-row:1 / span 2; text-align:right; }
+  .fa2-table td:nth-child(7) { grid-column:2; text-align:right; font-size:.78rem; color:#667; }
+  .fa2-table td:nth-child(8) { grid-column:2; text-align:right; }
+  .fa2-table tr.fa2-day { display:block; padding:.5rem .9rem; } .fa2-table tr.fa2-day td { padding:0; }
+  .fa2-filters form { min-width:100% !important; max-width:none !important; margin-left:0 !important; }
+}
+.fa2-file { display:inline-flex; align-items:center; gap:.35rem; font-size:.8rem; font-weight:700; }
 </style>
 
 <?php if ($faKind !== ''):
@@ -260,7 +276,7 @@ $faForm = fn(int $id, string $action, string $inner, string $btn, string $cls = 
       <div class="card" style="overflow:visible;margin-bottom:1.25rem">
         <div class="fa2-head"><h4><?= $isFin ? '<i class="fas fa-hand-holding-dollar"></i> Finance' : '<i class="fas fa-key"></i> Pre-Auction Purchase' ?> · <?= e(finRef($a)) ?></h4><?= finBadge($a) ?></div>
         <div class="fa2-body">
-          <div class="fa2-row"><span class="lbl">Client</span><span class="val"><?= e($a['name']) ?></span></div>
+          <div class="fa2-row"><span class="lbl">Client</span><span class="val"><?= e($a['name']) ?> · <a class="fa2-file" href="admin_client.php?<?= e(http_build_query(array_filter(['email' => $a['email'], 'phone' => $a['phone'], 'name' => $a['name']]))) ?>"><i class="fas fa-folder-open"></i> Client file</a></span></div>
           <div class="fa2-row"><span class="lbl">Phone</span><span class="val"><a href="tel:<?= e($a['phone']) ?>"><?= e($a['phone']) ?></a></span></div>
           <div class="fa2-row"><span class="lbl">Email</span><span class="val"><a href="mailto:<?= e($a['email']) ?>"><?= e($a['email']) ?></a></span></div>
           <?php if (!$isFin): ?>
@@ -554,7 +570,7 @@ $faForm = fn(int $id, string $action, string $inner, string $btn, string $cls = 
         <tr onclick="location.href='?tab=applications&amp;app=<?= (int)$a['id'] ?>'">
           <td class="fa2-sel" onclick="event.stopPropagation()"><?php if ($faCanDelete): ?><input type="checkbox" class="lc-check" value="<?= (int)$a['id'] ?>" aria-label="Select <?= e(finRef($a)) ?>"><?php else: ?><i class="fas fa-lock text-muted" title="Linked to an invoice, commitment fee, payment or uploaded documents. It cannot be deleted."></i><?php endif; ?></td>
           <td><a href="?tab=applications&amp;app=<?= (int)$a['id'] ?>"><strong><?= e(finRef($a)) ?></strong></a><br><small class="text-muted"><?= $a['kind'] === 'finance' ? 'Finance' : 'Pre-auction' ?></small></td>
-          <td><strong><?= e($a['name']) ?></strong><br><small class="text-muted"><?= e($a['phone']) ?></small></td>
+          <td><strong><?= e($a['name']) ?></strong><br><small class="text-muted"><?= e($a['phone']) ?></small> <a class="fa2-file" onclick="event.stopPropagation()" href="admin_client.php?<?= e(http_build_query(array_filter(['email' => $a['email'], 'phone' => $a['phone'], 'name' => $a['name']]))) ?>"><i class="fas fa-folder-open"></i> Client file</a></td>
           <td><?= e($a['vehicle']) ?><br><small class="text-muted"><?= formatRand((float)$a['price']) ?></small></td>
           <td><?= $a['kind'] === 'finance' ? 'Deposit ' . formatRand((float)$a['amount']) . ($a['months'] ? '<br><small class="text-muted">' . (int)$a['months'] . ' months</small>' : '') . (isset($a['details']['assessment']['score']) ? '<br><small style="font-weight:700;color:' . finGradeColour($a['details']['assessment']['grade']) . '">Score ' . (int)$a['details']['assessment']['score'] . ' · ' . ($a['details']['assessment']['grade'] === 'R' ? 'referred' : 'grade ' . e($a['details']['assessment']['grade'])) . '</small>' : '') : (paPercent($a) > 0 ? paPercent($a) . '% = ' . formatRand(paCommitment($a)) : '<small class="text-muted">Fee to set</small>') ?></td>
           <td><?= finBadge($a) ?><?= $a['buyer_code'] ? '<br><small class="text-muted">' . e($a['buyer_code']) . '</small>' : '' ?></td>

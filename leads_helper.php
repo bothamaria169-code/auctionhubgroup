@@ -291,15 +291,20 @@ function leadPeople(int $days = 30, ?string $since = null): array {
         // A verified bidder who never had a status is already a win.
         if (!$s && $bs === 'verified_bidder') $stage = 'won';
 
-        // Desk: the most specific topic among this person's entries
+        // Desks: a person shows on every desk they have an entry for (registration, finance,
+        // pre-auction, general). 'topic' is the main one (most specific), used for sorting/badges.
         $topics = array_map('leadEntryTopic', $items);
         $topic = 'general';
         foreach (['preauction', 'finance', 'registration'] as $t) if (in_array($t, $topics, true)) { $topic = $t; break; }
+        $deskDetail = [];   // newest entry per desk, shown on that desk's card
+        foreach ($items as $e) { $t = leadEntryTopic($e); if (!isset($deskDetail[$t]) || $e['at'] > $deskDetail[$t]['at']) $deskDetail[$t] = ['detail' => $e['detail'], 'at' => $e['at']]; }
 
         $people[] = [
             'key'          => $key,
             'type'         => $main['type'],
             'topic'        => $topic,
+            'topics'       => array_values(array_unique($topics)),
+            'desk_detail'  => $deskDetail,
             'at'           => max(array_column($items, 'at')),
             'first_at'     => min(array_column($items, 'at')),
             'name'         => $name !== '' ? $name : 'Unknown',
@@ -338,7 +343,8 @@ function leadWaitingByTopic(): array {
     $n = array_fill_keys(array_keys(LEAD_TOPICS), 0);
     try {
         foreach (leadPeople(7) as $p) {
-            if ($p['stage'] === 'new' || ($p['call_back_at'] && $p['call_back_at'] <= date('Y-m-d') && !in_array($p['stage'], ['won', 'lost'], true))) $n[$p['topic']]++;
+            if ($p['stage'] === 'new' || ($p['call_back_at'] && $p['call_back_at'] <= date('Y-m-d') && !in_array($p['stage'], ['won', 'lost'], true)))
+                foreach ($p['topics'] as $t) $n[$t]++;   // waiting on every desk they enquired on
         }
     } catch (Throwable $e) { /* counts stay 0 */ }
     if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['ahg_lead_badge2'] = ['at' => time(), 'n' => $n];

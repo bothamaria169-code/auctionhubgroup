@@ -7355,6 +7355,9 @@ body.lb-open { overflow: hidden; }
 .ld-meta { display: flex; flex-wrap: wrap; gap: .3rem .6rem; font-size: .78rem; color: var(--text-muted); margin-top: .2rem; }
 .ld-type { font-weight: 700; color: var(--auction-blue); }
 .ld-badge-ok { color: #2e7d32; font-weight: 700; }
+/* Other desks this person also enquired on (tap to open that desk) */
+.ld-desk { display: inline-block; padding: .1rem .55rem; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: .72rem; font-weight: 700; text-decoration: none; }
+.ld-btn-file { border-color: #005BA1; color: #005BA1; }
 .ld-stage-pill { flex: 0 0 auto; font-size: .75rem; font-weight: 700; padding: .25rem .6rem; border-radius: 999px; background: var(--gray-100); color: var(--text-body); white-space: nowrap; }
 .ld-stage-new .ld-stage-pill { background: #fdecea; color: #b71c1c; }
 .ld-stage-contacted .ld-stage-pill { background: #fff4e0; color: #8a5a00; }

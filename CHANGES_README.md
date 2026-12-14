@@ -281,6 +281,20 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
 - `paTopupInvoicePdf()` / `paTopupInvoiceFile()` in `commitment_letter_pdf.php`; sent from
   `paReviewChoose()` in `finance_helper.php`.
 
+### 3.15 Separate desks, client file, and taps that open the right client
+- **Desks:** a client now shows on every desk they enquired on (Registrations, Finance, Pre-auction,
+  General). On each desk the card leads with that desk's enquiry and shows small badges for the
+  other desks. Before, someone with a finance and a pre-auction enquiry only showed on Pre-auction.
+  The call stage and notes stay one per person (`leads_helper.php` → `topics`, `desk_detail`).
+- **Client file** (`admin_client.php?email=…&phone=…`): everything for one client on one phone-friendly
+  page: Call / WhatsApp / Email buttons, call notes, then Registration (account, POP, banking
+  requests, registration invoice), Finance and Pre-auction (applications, invoices, enquiries), other
+  enquiries and refunds. Matched by email or the last 9 digits of the phone. Opened from the
+  **Client file** button on lead cards, the applications list and each application.
+- **Overview to-do:** tapping a name now opens **that** client's file (leads, payments, banking,
+  refunds) or that application / its Outbox email, instead of the whole list.
+- Applications list shows as tappable cards on phones (≤640px).
+
 ---
 
 ## 4. Testing notes

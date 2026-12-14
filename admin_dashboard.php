@@ -146,10 +146,12 @@ if ($activeTab === 'overview') {
         $t = leadTemplates('wa')[$key]['body'] ?? '';
         return $t === '' ? '' : leadFill($t, leadCommonVars() + leadPersonVars($person));
     };
+    // Tapping a name opens that client's file (all their enquiries, applications and payments)
+    $cf = fn(array $r) => 'admin_client.php?' . http_build_query(array_filter(['email' => $r['email'] ?? null, 'phone' => $r['phone'] ?? null, 'name' => $r['full_name'] ?? ($r['name'] ?? null)]));
     $hi = fn(string $name) => 'Good day ' . ucfirst(explode(' ', trim($name))[0] ?: 'there') . ",\n\nThis is " . leadAgentName() . ' from *' . COMPANY_TRADING_AS . "*. ";
-    $todoLists['pop'] = array_map(fn($r) => [$r['full_name'], 'Uploaded ' . leadTimeAgo((string)($r['pop_uploaded_at'] ?: $r['created_at'])), '?tab=pop',
+    $todoLists['pop'] = array_map(fn($r) => [$r['full_name'], 'Uploaded ' . leadTimeAgo((string)($r['pop_uploaded_at'] ?: $r['created_at'])), $cf($r),
             waToClient($r['phone'], $hi($r['full_name']) . "Thank you, we have your proof of payment for the registration deposit. We are verifying it and will activate your bidder number as soon as the funds reflect." . waSignOff())],
-        $q("SELECT full_name, phone, pop_uploaded_at, created_at FROM users WHERE bidder_status = 'pending_approval' ORDER BY COALESCE(pop_uploaded_at, created_at) ASC LIMIT 5"));
+        $q("SELECT full_name, email, phone, pop_uploaded_at, created_at FROM users WHERE bidder_status = 'pending_approval' ORDER BY COALESCE(pop_uploaded_at, created_at) ASC LIMIT 5"));
     foreach (['finance', 'preauction'] as $todoKind) {
         $todoLists['apps_' . $todoKind] = array_map(function ($r) {
                 $app = finDecode($r);
@@ -157,23 +159,25 @@ if ($activeTab === 'overview') {
                         '?tab=applications&kind=' . $app['kind'] . '&app=' . (int)$app['id'], finAdminWhatsAppUrl($app)];
             }, $q("SELECT * FROM client_applications WHERE kind = " . $pdo->quote($todoKind) . " AND status IN ('chosen','requested','invoiced','confirmed') ORDER BY updated_at ASC LIMIT 5"));
     }
-    $todoLists['outbox'] = array_map(fn($r) => [$r['to_name'] ?: $r['to_email'], $r['subject'], '?tab=applications&view=outbox', ''],
-        $q("SELECT to_name, to_email, subject FROM client_outbox WHERE status = 'pending' ORDER BY id ASC LIMIT 5"));
-    $todoLists['banking'] = array_map(fn($r) => [$r['full_name'], 'Asked ' . leadTimeAgo((string)$r['created_at']), '?tab=banking',
+    $todoLists['outbox'] = array_map(fn($r) => [$r['to_name'] ?: $r['to_email'], $r['subject'], $r['app_id'] ? '?tab=applications&app=' . (int)$r['app_id'] : '?tab=applications&view=outbox', ''],
+        $q("SELECT to_name, to_email, subject, app_id FROM client_outbox WHERE status = 'pending' ORDER BY id ASC LIMIT 5"));
+    $todoLists['banking'] = array_map(fn($r) => [$r['full_name'], 'Asked ' . leadTimeAgo((string)$r['created_at']), $cf($r),
             waToClient($r['phone'], $waTpl('bank', ['name' => $r['full_name'], 'user_id' => $r['user_id']]))],
-        $q("SELECT u.full_name, u.phone, br.user_id, br.created_at FROM bank_detail_requests br JOIN users u ON u.id = br.user_id WHERE br.status = 'pending' ORDER BY br.created_at ASC LIMIT 5"));
-    $todoLists['refunds'] = array_map(fn($r) => [$r['full_name'], 'Asked ' . leadTimeAgo((string)$r['created_at']), '?tab=refunds',
+        $q("SELECT u.full_name, u.email, u.phone, br.user_id, br.created_at FROM bank_detail_requests br JOIN users u ON u.id = br.user_id WHERE br.status = 'pending' ORDER BY br.created_at ASC LIMIT 5"));
+    $todoLists['refunds'] = array_map(fn($r) => [$r['full_name'], 'Asked ' . leadTimeAgo((string)$r['created_at']), $cf($r),
             waToClient($r['phone'], $hi($r['full_name']) . "We have your refund request and are processing it. The refund is paid to the account you paid from. We'll let you know as soon as it is paid." . waSignOff())],
-        $q("SELECT u.full_name, u.phone, r.created_at FROM refund_requests r JOIN users u ON u.id = r.user_id WHERE r.status IN ('pending','under_review') ORDER BY r.created_at ASC LIMIT 5"));
+        $q("SELECT u.full_name, u.email, u.phone, r.created_at FROM refund_requests r JOIN users u ON u.id = r.user_id WHERE r.status IN ('pending','under_review') ORDER BY r.created_at ASC LIMIT 5"));
     foreach (array_keys(LEAD_TOPICS) as $t) $todoLists['leads_' . $t] = [];
     try {
         foreach (leadPeople(7) as $lp) {
             $due = $lp['call_back_at'] && $lp['call_back_at'] <= date('Y-m-d') && !in_array($lp['stage'], ['won', 'lost'], true);
             if ($lp['stage'] !== 'new' && !$due) continue;
             $tpl = $due ? 'follow_up' : (LEAD_WA_FOR_TYPE[$lp['type']] ?? 'follow_up');
-            if (count($todoLists['leads_' . $lp['topic']]) >= 5) continue;
-            $todoLists['leads_' . $lp['topic']][] = [$lp['name'], ($due ? 'Call back due' : 'New') . ' · ' . $lp['detail'], '?tab=leads&topic=' . $lp['topic'],
-                                     $lp['wa'] ? 'https://wa.me/' . $lp['wa'] . '?text=' . rawurlencode($waTpl($tpl, $lp)) : ''];
+            foreach ($lp['topics'] as $lt) {   // listed under every desk they enquired on
+                if (count($todoLists['leads_' . $lt]) >= 5) continue;
+                $todoLists['leads_' . $lt][] = [$lp['name'], ($due ? 'Call back due' : 'New') . ' · ' . ($lp['desk_detail'][$lt]['detail'] ?? $lp['detail']), $cf($lp),
+                                         $lp['wa'] ? 'https://wa.me/' . $lp['wa'] . '?text=' . rawurlencode($waTpl($tpl, $lp)) : ''];
+            }
         }
     } catch (Throwable $e) {}
     ahgSchemaReady(); // creates admin_activity_log on first use
