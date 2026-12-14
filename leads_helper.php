@@ -484,6 +484,16 @@ function leadWaDefaults(): array {
             "Good day {name},\n\nAs requested, here are our banking details for the *{deposit}* refundable registration deposit:\n\n{bank_details}\n\nPlease send the proof of payment here once paid.\n\n_We will never ask you to pay into a different account. If anyone does, call {phone} first._" . $sign],
         'alert' => ['Saved search',
             "Good day {name},\n\nThis is {agent} from *Auction Hub Group*. You asked us to look out for: *{criteria}*.\n\nWe have vehicles on auction that match:\n{auctions_url}\n\nShall I send you the details of the best one?" . $sign],
+        'finance_enquiry' => ['Finance enquiry — next step',
+            "Good day {name},\n\nThis is {agent} from *Auction Hub Group* about your finance enquiry on the *{vehicle}*.\n\nAre you still interested? Your next step is a quick finance application (about 5 minutes):\n{finance_link}\n\nWe then send you a quote with terms from 6 to 72 months. Paying the deposit does not commit you to buy." . $sign],
+        'preauction_enquiry' => ['Pre-auction enquiry — next step',
+            "Good day {name},\n\nThis is {agent} from *Auction Hub Group* about the *{vehicle}*.\n\nWould you like to go ahead and secure it before the auction? Your next step is the pre-auction request (2 minutes):\n{preauction_link}\n\nWe then send you a commitment-fee letter to confirm before any invoice. Reply here with any questions." . $sign],
+        'register_pay' => ['Registration — deposit not paid yet',
+            "Good day {name},\n\nThis is {agent} from *Auction Hub Group*. You are registered with us, but your bidder number is not active yet.\n\nYour next step: pay the refundable *{deposit}* registration deposit (reference: *{reference}*) and upload the proof of payment in your dashboard. We activate your bidder number, usually the same day.\n\nShall I send you our banking details?" . $sign],
+        'register_pop' => ['Registration — proof of payment received',
+            "Good day {name},\n\nThis is {agent} from *Auction Hub Group*. Thank you, we have your proof of payment. We are verifying it and will activate your bidder number as soon as the funds reflect.\n\nWhich vehicle are you looking at? I'll make sure you have everything you need for auction day." . $sign],
+        'proceed_check' => ['Are you going ahead?',
+            "Good day {name},\n\nThis is {agent} from *Auction Hub Group*, checking in about the *{vehicle}*.\n\nAre you going ahead? Just reply:\n1 — Yes, I'd like to proceed\n2 — I have a question first\n3 — Not for now\n\nI'll guide you through the next step." . $sign],
         'follow_up' => ['Follow-up',
             "Good day {name},\n\nThis is {agent} from *Auction Hub Group*, following up on your interest. How can I help — a specific vehicle, how bidding works, or finance?" . $sign],
         'broadcast' => ['This week\'s auctions (broadcast)',
@@ -537,11 +547,38 @@ function leadPersonVars(array $p): array {
     $first = trim(explode(' ', trim((string)($p['name'] ?? '')))[0] ?? '');
     return [
         '{name}'        => $first !== '' && strtolower($first) !== 'unknown' ? ucfirst($first) : 'there',
-        '{vehicle}'     => ($p['vehicle'] ?? '') !== '' ? $p['vehicle'] : 'vehicle',
+        '{vehicle}'     => ($p['vehicle'] ?? '') !== '' ? $p['vehicle'] : 'vehicle you asked about',
         '{vehicle_url}' => !empty($p['auction_id']) ? APP_URL . '/auction.php?id=' . (int)$p['auction_id'] : APP_URL . '/auctions.php?status=active',
         '{criteria}'    => ($p['criteria'] ?? '') !== '' ? $p['criteria'] : 'your vehicle',
         '{reference}'   => !empty($p['user_id']) ? eftReference((int)$p['user_id']) : 'your full name',
+        '{finance_link}'    => APP_URL . '/finance_apply.php' . (!empty($p['auction_id']) ? '?id=' . (int)$p['auction_id'] : ''),
+        '{preauction_link}' => APP_URL . '/preauction_request.php' . (!empty($p['auction_id']) ? '?id=' . (int)$p['auction_id'] : ''),
     ];
+}
+
+/**
+ * The WhatsApp template that moves this person to their next step on a desk:
+ * finance / pre-auction enquiries → apply link, registration → pay deposit or "we are verifying".
+ */
+function leadNextStepTpl(array $p, string $topic): string {
+    if ($topic === 'finance')    return 'finance_enquiry';
+    if ($topic === 'preauction') return 'preauction_enquiry';
+    if ($topic === 'registration') {
+        return match ($p['bidder_status'] ?? '') {
+            'pending_payment', 'registered' => 'register_pay',
+            'pending_approval'              => 'register_pop',
+            'verified_bidder'               => 'proceed_check',
+            default                         => ($p['type'] ?? '') === 'bank' ? 'bank' : 'signup',
+        };
+    }
+    return LEAD_WA_FOR_TYPE[$p['type'] ?? ''] ?? 'follow_up';
+}
+
+/** wa.me link with a template filled in for this person ('' without a usable number). */
+function leadWaLink(array $p, string $tpl): string {
+    $wa = leadWaNumber($p['phone'] ?? '');
+    $t  = leadTemplates('wa')[$tpl]['body'] ?? '';
+    return $wa && $t !== '' ? 'https://wa.me/' . $wa . '?text=' . rawurlencode(leadFill($t, leadCommonVars() + leadPersonVars($p))) : '';
 }
 
 function leadFill(string $text, array $vars): string {

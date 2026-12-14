@@ -295,6 +295,19 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
   refunds) or that application / its Outbox email, instead of the whole list.
 - Applications list shows as tappable cards on phones (≤640px).
 
+### 3.16 WhatsApp next steps for follow-up
+- **Client file → Next step on WhatsApp:** one green button per open item. Each opens WhatsApp
+  with the right message ready and logs the client as contacted:
+  - each open finance / pre-auction application: its status message (`finAdminWhatsAppText`);
+  - a finance or pre-auction enquiry with no application yet: the link to apply / secure it;
+  - registration not finished: pay the deposit, or "we are verifying your payment";
+  - always: **Are you going ahead?** (reply 1 yes · 2 question · 3 not now).
+- **Leads desks:** the WhatsApp sheet now starts with the desk's next-step message (Finance →
+  application link, Pre-auction → request link, Registration → by bidder status).
+- New editable templates (Admin → Email & WA Templates): Finance enquiry, Pre-auction enquiry,
+  Registration — deposit not paid, Registration — POP received, Are you going ahead?
+  (`leadWaDefaults()`, `leadNextStepTpl()`, `leadWaLink()` in `leads_helper.php`).
+
 ---
 
 ## 4. Testing notes

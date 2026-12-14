@@ -48,6 +48,7 @@ foreach ($ldPeople as $p) {
         'name' => $p['name'], 'email' => $p['email'], 'phone' => $p['phone'], 'wa' => $p['wa'], 'type' => $p['type'],
         'user_id' => $p['user_id'], 'vars' => leadPersonVars($p), 'stage' => $p['stage'], 'outcome' => $p['outcome'],
         'note' => $p['note'], 'call_back_at' => $p['call_back_at'],
+        'wa_tpl' => leadNextStepTpl($p, $ldTopic !== '' ? $ldTopic : $p['topic']),   // next step for this desk
     ];
 }
 $ldStageIcon = ['new' => 'fa-circle-dot', 'contacted' => 'fa-paper-plane', 'called' => 'fa-phone', 'won' => 'fa-trophy', 'lost' => 'fa-circle-xmark'];
@@ -338,7 +339,7 @@ async function ldBankDecide(id, act, name) {
     sheet.querySelectorAll('.ld-pane').forEach(function (el) { el.hidden = el.dataset.pane !== pane; });
     $('ldSheetTitle').textContent = { wa: 'WhatsApp ', email: 'Email ', log: 'Log call — ' }[pane] + p.name;
     $('ldSheetTo').textContent = pane === 'wa' ? '+' + p.wa : pane === 'email' ? p.email : (p.phone || '');
-    if (pane === 'wa') { $('ldWaTpl').value = WA_FOR[p.type] || 'follow_up'; $('ldWaText').value = fill(WA_TPL[$('ldWaTpl').value], p); }
+    if (pane === 'wa') { $('ldWaTpl').value = p.wa_tpl || WA_FOR[p.type] || 'follow_up'; $('ldWaText').value = fill(WA_TPL[$('ldWaTpl').value], p); }
     if (pane === 'email') { $('ldEmTpl').value = EM_FOR[p.type] || 'follow_up'; setEmail(); $('ldEmFrame').hidden = true; }
     if (pane === 'log') { $('ldOutcome').value = ''; $('ldCallBack').value = p.call_back_at || ''; $('ldNote').value = p.note || ''; $('ldStage').value = p.stage === 'new' || p.stage === 'contacted' ? 'called' : p.stage; }
     if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');

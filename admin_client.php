@@ -71,6 +71,37 @@ $count = [
     'refunds'      => count($refunds),
 ];
 $found = array_sum($count) > 0;
+$bidderLabel0 = ['pending_approval' => 'Proof of payment waiting for approval', 'pending_payment' => 'Deposit not paid', 'registered' => 'Deposit not paid'];
+// ── WhatsApp next steps: one tap opens WhatsApp with the right message for where they are ──
+$latestEnq = fn(string $t) => $byTopic[$t][0] ?? null;   // newest first
+$person = function (?array $r) use ($name, $tel, $mail, $users): array {
+    return ['name' => $name, 'phone' => $tel, 'email' => $mail, 'type' => 'enquiry',
+            'vehicle' => $r && $r['item_name'] ? leadVehicleTitle($r['a_year'], $r['item_name']) : '',
+            'auction_id' => $r['auction_id'] ?? null, 'user_id' => $users[0]['id'] ?? null,
+            'bidder_status' => $users[0]['bidder_status'] ?? null];
+};
+$next = [];   // [label, hint, url, template]
+$finalStatus = ['completed', 'cancelled', 'refund', 'declined'];
+foreach ($apps as $a) {
+    if (in_array($a['status'], $finalStatus, true)) continue;
+    $next[] = [($a['kind'] === 'finance' ? 'Finance ' : 'Pre-auction ') . finRef($a), FIN_STATUS_LABELS[$a['kind']][$a['status']] ?? $a['status'], finAdminWhatsAppUrl($a), 'app_' . $a['status']];
+}
+foreach (['finance' => 'Finance enquiry: send the application link', 'preauction' => 'Pre-auction enquiry: send the request link'] as $t => $lbl) {
+    if ($byTopic[$t] && !$appsBy[$t]) {   // asked, but has not applied yet
+        $p = $person($latestEnq($t)); $tpl = leadNextStepTpl($p, $t);
+        $next[] = [$lbl, $p['vehicle'] ?: 'No vehicle named', leadWaLink($p, $tpl), $tpl];
+    }
+}
+if ($users && ($users[0]['bidder_status'] ?? '') !== 'verified_bidder') {
+    $p = $person(null); $tpl = leadNextStepTpl($p, 'registration');
+    $next[] = [$tpl === 'register_pop' ? 'Registration: tell them we are verifying' : 'Registration: remind them to pay the deposit', $bidderLabel0[$users[0]['bidder_status']] ?? '', leadWaLink($p, $tpl), $tpl];
+}
+$anyEnq = $enq[0] ?? null;
+$p = $person($anyEnq ?: null);
+if (!$p['vehicle'] && $apps) $p['vehicle'] = (string)$apps[0]['vehicle'];
+$next[] = ['Ask: are you going ahead?', 'Reply 1 yes · 2 question · 3 not now', leadWaLink($p, 'proceed_check'), 'proceed_check'];
+$next = array_values(array_filter($next, fn($n) => $n[2] !== ''));
+
 $bidderLabel = ['verified_bidder' => 'Verified bidder', 'pending_approval' => 'Proof of payment waiting for approval', 'pending_payment' => 'Registered — deposit not paid', 'registered' => 'Registered — deposit not paid'];
 $enqLine = function (array $r): string {
     return '<div class="cf-item"><div class="cf-top"><strong>' . e(ENQUIRY_TYPES[$r['type']] ?? 'Enquiry') . '</strong><span class="cf-when">' . e(safeDate('d M Y H:i', $r['created_at'])) . '</span></div>'
@@ -127,6 +158,13 @@ $appLine = function (array $a): string {
   .cf-open { position:absolute; right:0; top:50%; transform:translateY(-50%); font-weight:700; font-size:.82rem; color:#005BA1; }
   .cf-none { color:#6b7385; font-size:.88rem; padding:10px 0; margin:0; }
   .cf-note { background:#fffaf0; border:1px solid #f5d58a; border-radius:10px; padding:10px 12px; font-size:.86rem; margin:10px 0; white-space:pre-wrap; }
+  .cf-next h2 { background:#e9f8ef; color:#0f5132; }
+  .cf-wa { display:flex; align-items:center; gap:12px; min-height:56px; padding:10px 12px; margin:8px 0; border-radius:12px; background:#0f7a5c; color:#fff !important; text-decoration:none; }
+  .cf-wa:active { filter:brightness(.92); }
+  .cf-wa i { font-size:1.4rem; flex:0 0 auto; }
+  .cf-wa span { display:flex; flex-direction:column; line-height:1.25; min-width:0; }
+  .cf-wa strong { font-size:.92rem; color:#fff; } .cf-wa small { font-size:.78rem; color:#e6fff5; overflow-wrap:anywhere; }
+  .cf-tip { font-size:.78rem; color:#5b6b7f; margin:6px 0 0; }
   .cf-desk-link { display:inline-flex; align-items:center; gap:6px; min-height:40px; font-weight:700; font-size:.84rem; text-decoration:none; }
 </style>
 </head>
@@ -145,6 +183,22 @@ $appLine = function (array $a): string {
     <a href="<?= $wa ? 'https://wa.me/' . e($wa) : '#' ?>" target="_blank" rel="noopener" class="wa<?= $wa ? '' : ' off' ?>"><i class="fab fa-whatsapp"></i>WhatsApp</a>
     <a href="<?= $mail ? 'mailto:' . e($mail) : '#' ?>" class="<?= $mail ? '' : 'off' ?>"><i class="fas fa-envelope"></i>Email</a>
   </div>
+
+  <?php if ($wa && $next): ?>
+  <section class="cf-sec cf-next">
+    <h2><i class="fab fa-whatsapp"></i> Next step on WhatsApp</h2>
+    <div class="cf-body">
+      <?php foreach ($next as [$lbl, $hint, $url, $tpl]): ?>
+        <a class="cf-wa" href="<?= e($url) ?>" target="_blank" rel="noopener" data-tpl="<?= e($tpl) ?>">
+          <i class="fab fa-whatsapp"></i><span><strong><?= e($lbl) ?></strong><?php if ($hint !== ''): ?><small><?= e($hint) ?></small><?php endif; ?></span>
+        </a>
+      <?php endforeach; ?>
+      <p class="cf-tip">Opens WhatsApp with the message ready. Check it, send it there, and it is logged as contacted.</p>
+    </div>
+  </section>
+  <?php elseif (!$wa && $found): ?>
+  <div class="cf-note">No usable phone number, so WhatsApp is not available. Email them for a number.</div>
+  <?php endif; ?>
 
   <?php if (!$found): ?>
     <div class="cf-sec"><div class="cf-body"><p class="cf-none">Nothing found for this client yet.</p></div></div>
@@ -222,5 +276,15 @@ $appLine = function (array $a): string {
   </section>
   <?php endif; ?>
 </div>
+<script>
+// Log each WhatsApp next step against the client (New → Contacted), like the Leads desk does
+document.querySelectorAll('.cf-wa').forEach(function (a) {
+  a.addEventListener('click', function () {
+    var fd = new FormData();
+    fd.append('action', 'wa_log'); fd.append('key', <?= json_encode($leadKey) ?>); fd.append('template', a.dataset.tpl); fd.append('to', <?= json_encode($wa) ?>);
+    try { fetch('leads_api.php', { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }); } catch (e) {}
+  });
+});
+</script>
 </body>
 </html>
