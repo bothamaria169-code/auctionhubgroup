@@ -34,7 +34,7 @@ $match = function (string $sql, string $emailCol, string $phoneCol) use ($pdo, $
     catch (Throwable $e) { error_log('[AHG client file] ' . $e->getMessage()); return []; }
 };
 
-$users   = $match("SELECT id, full_name, email, phone, bidder_status, bidder_number, created_at, pop_uploaded_at FROM users WHERE role = 'user' AND {match} ORDER BY id DESC", 'email', 'phone');
+$users   = $match("SELECT id, full_name, email, phone, bidder_status, bidder_number, created_at, pop_uploaded_at, bank_name FROM users WHERE role = 'user' AND {match} ORDER BY id DESC", 'email', 'phone');
 $enq     = $match("SELECT e.*, a.item_name, a.year AS a_year FROM enquiries e LEFT JOIN auctions a ON a.id = e.auction_id WHERE {match} ORDER BY e.created_at DESC LIMIT 200", 'e.email', 'e.phone');
 $apps    = array_map('finDecode', $match("SELECT * FROM client_applications WHERE {match} ORDER BY created_at DESC LIMIT 100", 'email', 'phone'));
 $paInv   = $match("SELECT id, invoice_number, status, total_price, commitment_fee_amount, vehicle_description AS vehicle_name, created_at FROM preauction_invoices WHERE {match} ORDER BY id DESC LIMIT 100", 'buyer_email', 'buyer_phone');
@@ -55,6 +55,20 @@ foreach (array_merge($users, $apps, $enq) as $r) {
     if (!leadPhoneKey($tel) && leadPhoneKey($r['phone'] ?? '')) $tel = (string)$r['phone'];
 }
 $wa = leadWaNumber($tel);
+
+// Which bank they are with: every bank they named (newest first), from registration, enquiries and applications
+$banks_named = [];
+$addBank = function ($b, $where, $at) use (&$banks_named) {
+    $b = trim((string)$b);
+    if ($b === '') return;
+    $k = strtolower($b);
+    if (!isset($banks_named[$k]) || $at > $banks_named[$k]['at']) $banks_named[$k] = ['name' => $b, 'where' => $where, 'at' => (string)$at];
+};
+foreach ($users as $u) $addBank($u['bank_name'] ?? '', 'registration', $u['created_at']);
+foreach ($enq as $r)   $addBank($r['bank_name'] ?? '', (ENQUIRY_TYPES[$r['type']] ?? 'enquiry'), $r['created_at']);
+foreach ($apps as $a)  $addBank($a['details']['bank']['name'] ?? '', ($a['kind'] === 'finance' ? 'finance application' : 'pre-auction request'), $a['created_at']);
+uasort($banks_named, fn($x, $y) => strcmp($y['at'], $x['at']));
+$banks_named = array_values($banks_named);
 $leadKey = leadKey($mail, $tel, 'x');
 $status = null;
 try { $st = $pdo->prepare("SELECT * FROM lead_status WHERE lead_key = ?"); $st->execute([$leadKey]); $status = $st->fetch() ?: null; } catch (Throwable $e) {}
@@ -106,6 +120,7 @@ $bidderLabel = ['verified_bidder' => 'Verified bidder', 'pending_approval' => 'P
 $enqLine = function (array $r): string {
     return '<div class="cf-item"><div class="cf-top"><strong>' . e(ENQUIRY_TYPES[$r['type']] ?? 'Enquiry') . '</strong><span class="cf-when">' . e(safeDate('d M Y H:i', $r['created_at'])) . '</span></div>'
         . ($r['item_name'] ? '<div>' . e(leadVehicleTitle($r['a_year'], $r['item_name'])) . ($r['auction_id'] ? ' · <a href="' . APP_URL . '/auction.php?id=' . (int)$r['auction_id'] . '" target="_blank">lot ' . (int)$r['auction_id'] . '</a>' : '') . '</div>' : '')
+        . (!empty($r['bank_name']) ? '<div class="cf-when"><i class="fas fa-building-columns"></i> Bank: ' . e($r['bank_name']) . '</div>' : '')
         . ($r['message'] ? '<p class="cf-msg">' . nl2br(e(trim($r['message']))) . '</p>' : '')
         . '<span class="cf-pill' . ($r['status'] === 'new' ? ' new' : '') . '">' . e(ucfirst((string)$r['status'])) . '</span></div>';
 };
@@ -113,6 +128,7 @@ $appLine = function (array $a): string {
     return '<a class="cf-item cf-link" href="admin_dashboard.php?tab=applications&amp;kind=' . e($a['kind']) . '&amp;app=' . (int)$a['id'] . '">'
         . '<div class="cf-top"><strong>' . e(finRef($a)) . '</strong><span class="cf-when">' . e(safeDate('d M Y', $a['created_at'])) . '</span></div>'
         . '<div>' . e((string)$a['vehicle']) . ' · ' . formatRand((float)$a['price']) . '</div>'
+        . (!empty($a['details']['bank']['name']) ? '<div class="cf-when"><i class="fas fa-building-columns"></i> Bank: ' . e($a['details']['bank']['name']) . '</div>' : '')
         . '<div class="cf-badge">' . finBadge($a) . ($a['buyer_code'] ? ' <small>Buyer Code ' . e($a['buyer_code']) . '</small>' : '') . '</div>'
         . '<span class="cf-open">Open <i class="fas fa-chevron-right"></i></span></a>';
 };
@@ -134,6 +150,7 @@ $appLine = function (array $a): string {
   .cf-head { background:linear-gradient(135deg,#001F5C,#005BA1); color:#fff; border-radius:14px; padding:16px; }
   .cf-head h1 { margin:0 0 4px; font-size:1.35rem; color:#fff; }
   .cf-head .sub { font-size:.88rem; opacity:.9; overflow-wrap:anywhere; }
+  .cf-bank { margin-top:8px; font-size:.95rem; color:#fff; } .cf-bank strong { font-size:1.05rem; color:#fff; background:rgba(255,255,255,.16); padding:1px 8px; border-radius:6px; } .cf-bank small { opacity:.85; } .cf-bank em { opacity:.8; }
   .cf-stage { display:inline-block; margin-top:8px; background:rgba(255,255,255,.18); padding:3px 10px; border-radius:999px; font-size:.78rem; font-weight:700; }
   .cf-acts { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0; }
   .cf-acts a { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:56px; border-radius:12px; background:#fff; border:1px solid #dde4ee; font-weight:700; font-size:.82rem; text-decoration:none; color:#001F5C; }
@@ -175,6 +192,11 @@ $appLine = function (array $a): string {
   <div class="cf-head">
     <h1><i class="fas fa-folder-open"></i> <?= e($name ?: 'Client') ?></h1>
     <div class="sub"><?= e($tel ?: 'No phone') ?><?= $mail ? ' · ' . e($mail) : '' ?></div>
+    <div class="cf-bank"><i class="fas fa-building-columns"></i> Bank:
+      <?php if ($banks_named): ?><strong><?= e($banks_named[0]['name']) ?></strong>
+        <?php if (count($banks_named) > 1): ?><small>(also named: <?= e(implode(', ', array_map(fn($b) => $b['name'], array_slice($banks_named, 1)))) ?>)</small><?php endif; ?>
+      <?php else: ?><em>not given yet</em><?php endif; ?>
+    </div>
     <?php if ($status): ?><span class="cf-stage">Follow-up: <?= e(LEAD_STAGES[$status['stage']] ?? $status['stage']) ?><?= $status['call_back_at'] ? ' · call back ' . e(safeDate('d M', $status['call_back_at'])) : '' ?></span><?php endif; ?>
   </div>
 
@@ -215,7 +237,7 @@ $appLine = function (array $a): string {
     <div class="cf-body">
       <?php foreach ($users as $u): $bs = (string)$u['bidder_status']; ?>
         <a class="cf-item cf-link" href="admin_dashboard.php?tab=users&amp;usearch=<?= e(urlencode((string)($u['email'] ?: $u['phone']))) ?>">
-          <div class="cf-top"><strong>Bidder account<?= $u['bidder_number'] ? ' · ' . e($u['bidder_number']) : '' ?></strong><span class="cf-when">Joined <?= e(safeDate('d M Y', $u['created_at'])) ?></span></div>
+          <div class="cf-top"><strong>Bidder account<?= $u['bidder_number'] ? ' · ' . e($u['bidder_number']) : '' ?><?= !empty($u['bank_name']) ? ' · ' . e($u['bank_name']) : '' ?></strong><span class="cf-when">Joined <?= e(safeDate('d M Y', $u['created_at'])) ?></span></div>
           <span class="cf-pill <?= $bs === 'verified_bidder' ? 'ok' : ($bs === 'pending_approval' ? 'wait' : '') ?>"><?= e($bidderLabel[$bs] ?? ucfirst(str_replace('_', ' ', $bs))) ?></span>
           <?= $bs === 'pending_approval' ? ' <small>POP uploaded ' . e(safeDate('d M H:i', $u['pop_uploaded_at'])) . '</small>' : '' ?>
           <span class="cf-open">Open <i class="fas fa-chevron-right"></i></span>

@@ -316,6 +316,11 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
 - `finInvoiceWasDiscarded()` / `finUndoDiscardedInvoice()` in `finance_helper.php`; invoice emails
   are tagged `pa_invoice` / `fin_invoice`.
 
+### 3.18 Client file shows the client's bank
+- Under the name: **Bank: …** — the bank they named most recently (registration, any enquiry form,
+  finance or pre-auction application), with any other banks they named in brackets, or "not given yet".
+- Each enquiry, application and the bidder account also show the bank given on that form.
+
 ---
 
 ## 4. Testing notes
