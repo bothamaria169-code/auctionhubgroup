@@ -200,6 +200,8 @@ function outboxAfter(array $row, string $status, string $by): void {
     }
     if ($row['tag'] === 'new_quotation' && $status === 'sent') $app['details']['declined']['proposed']['sent_at'] = date('Y-m-d H:i:s');
     finSave($app);
+    // A discarded invoice email: back to the invoice step so a new invoice can be made
+    if ($status === 'discarded' && function_exists('finUndoDiscardedInvoice')) finUndoDiscardedInvoice($app, $by);
 }
 
 function outboxKindLabel(string $kind): string {

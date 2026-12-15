@@ -23,6 +23,7 @@ $faKind = in_array($_GET['kind'] ?? '', ['finance', 'preauction'], true) ? $_GET
 $faQ    = trim((string)($_GET['q'] ?? ''));
 $faCsrf = e(finCsrfToken());
 $faOne  = !empty($_GET['app']) ? finGet((int)$_GET['app']) : null;
+if ($faOne && finUndoDiscardedInvoice($faOne)) $faOne = finGet((int)$faOne['id']);   // its invoice email was discarded
 $faOpen = ['review', 'quoted', 'chosen', 'invoiced', 'approved', 'requested', 'pop_uploaded', 'expired', 'paid'];
 $faTodo = ['review', 'chosen', 'requested', 'pop_uploaded', 'expired'];
 // Date filter on the date the application came in. All dates by default, so no open application is hidden.
@@ -34,6 +35,8 @@ $faCounts = array_fill_keys(['todo', 'open', 'finance', 'preauction', 'done'], 0
 $faKindTodo = ['finance' => 0, 'preauction' => 0]; // waiting on us, per type
 try {
     // Refresh pre-auction rows from their invoices (Deal Builder approvals etc.)
+    // Invoices whose email was discarded in the Outbox go back to the invoice step (a new invoice can be made)
+    foreach ($pdo->query("SELECT * FROM client_applications WHERE status = 'invoiced'")->fetchAll() as $r) { $ra = finDecode($r); finUndoDiscardedInvoice($ra); }
     foreach ($pdo->query("SELECT * FROM client_applications WHERE kind = 'preauction' AND status IN ('invoiced','pop_uploaded','expired')") as $r) paSync(finDecode($r));
     foreach ($pdo->query("SELECT kind, status, COUNT(*) n FROM client_applications GROUP BY kind, status") as $r) {
         if (in_array($r['status'], $faTodo, true)) { $faCounts['todo'] += $r['n']; if (isset($faKindTodo[$r['kind']])) $faKindTodo[$r['kind']] += $r['n']; }

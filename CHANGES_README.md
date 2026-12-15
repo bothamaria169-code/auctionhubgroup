@@ -308,6 +308,14 @@ Use these exact rules in any page, email, PDF or WhatsApp text. Do not invent ne
   Registration — deposit not paid, Registration — POP received, Are you going ahead?
   (`leadWaDefaults()`, `leadNextStepTpl()`, `leadWaLink()` in `leads_helper.php`).
 
+### 3.17 Discarding an invoice email no longer blocks a new invoice
+- Discarding a commitment-fee or finance deposit invoice email in the Outbox left the request on
+  "invoice sent", so no new invoice could be made. Now the request goes back to its invoice step
+  (pre-auction: Requested, finance: Term chosen) and the invoice back to draft, and you can issue it
+  again. Requests already stuck this way are fixed the next time Applications is opened.
+- `finInvoiceWasDiscarded()` / `finUndoDiscardedInvoice()` in `finance_helper.php`; invoice emails
+  are tagged `pa_invoice` / `fin_invoice`.
+
 ---
 
 ## 4. Testing notes

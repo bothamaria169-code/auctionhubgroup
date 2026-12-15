@@ -300,7 +300,7 @@ function invSendPreauction(array &$app, string $by): string {
         . "<p>Once payment is made you receive your buyer's code, and our team contacts you with a confirmed appointment booking time.</p>"
         . '<p><a class="cta-btn" href="' . e(invClientLink($inv)) . '">View &amp; download your invoice</a></p>'
         . '<p><a href="' . e(paInvoiceLink($inv)) . '">Upload proof of payment</a></p>',
-        'Follow my request');
+        'Follow my request', '', 'pa_invoice');
     finRecordMail($app, 'Invoice ' . $inv['invoice_number'], $ok);
     finSave($app);
     return '';

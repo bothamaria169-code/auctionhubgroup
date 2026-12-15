@@ -893,6 +893,7 @@ function paSync(array $app): array {
 function paIssueInvoice(array &$app, int $percent, string $note, int $adminId, string $by): string {
     global $pdo;
     [$min, $max] = paRange();
+    finUndoDiscardedInvoice($app, $by);
     if (!in_array($app['status'], ['requested', 'expired'], true)) return 'An invoice has already been issued.';
     if (!paTermsConfirmed($app)) return 'The client has not confirmed the commitment-fee letter yet, so the invoice cannot be sent.';
     if ($percent < $min || $percent > $max) return "Choose a commitment fee between $min% and $max%.";
@@ -1511,10 +1512,47 @@ function finSendQuote(array &$app): bool {
     return $ok;
 }
 
+// ── Discarded invoice emails ───────────────────────────────────
+/**
+ * The invoice email for this request was discarded in the Outbox (the client never got it):
+ * true when its newest invoice email there is 'discarded' and none was sent.
+ */
+function finInvoiceWasDiscarded(array $app): bool {
+    global $pdo;
+    if ($app['status'] !== 'invoiced') return false;
+    try {
+        $st = $pdo->prepare("SELECT status FROM client_outbox WHERE app_id = ?
+                               AND (tag IN ('pa_invoice', 'fin_invoice') OR subject LIKE 'Your commitment fee invoice%' OR subject LIKE 'Deposit Approved%')
+                             ORDER BY id DESC LIMIT 1");
+        $st->execute([(int)$app['id']]);
+        return $st->fetchColumn() === 'discarded';
+    } catch (Throwable $e) { return false; }
+}
+
+/**
+ * Undo an invoice whose email was discarded, so a new one can be made: the request goes back
+ * to its step before the invoice (pre-auction: requested, finance: chosen) and the invoice row
+ * back to draft (it never reached the client). Returns true when something was undone.
+ */
+function finUndoDiscardedInvoice(array &$app, string $by = 'office'): bool {
+    global $pdo;
+    if (!finInvoiceWasDiscarded($app)) return false;
+    $row = function_exists('invForApp') ? invForApp($app) : null;
+    if ($row && $row['status'] === 'pending') {
+        $pdo->prepare("UPDATE preauction_invoices SET status = 'draft', sent_at = NULL WHERE id = ?")->execute([(int)$row['id']]);
+    }
+    $app['status'] = $app['kind'] === 'finance' ? 'chosen' : 'requested';
+    unset($app['details']['invoice']);
+    finLog($app, 'Invoice email was discarded — back to the invoice step, a new invoice can be sent', $by);
+    finSave($app);
+    return true;
+}
+
 // ── Finance: office decisions ─────────────────────────────────
 
 function finApproveDeposit(array &$app, string $by): string {
     global $pdo;
+    finUndoDiscardedInvoice($app, $by);
     if ($app['status'] !== 'chosen') return 'The client has not chosen a term yet.';
     // The deposit invoice drafted at submission (reviewed in invoice_edit.php) goes out now.
     $row = invForApp($app) ?: invCreateDraft($app);
@@ -1541,7 +1579,7 @@ function finApproveDeposit(array &$app, string $by): string {
         . '<li>Once verified, you receive your <strong>Buyer Code</strong> and our team contacts you to book your test drive</li></ol>'
         . '<p><a href="' . e($row ? invClientLink($row) : finDocLink($app, 'invoice')) . '">View &amp; download your deposit invoice</a></p>'
         . '<p style="color:#c8102e"><strong>' . e(invPayWarning()) . '</strong></p>',
-        'Upload My Documents', 'documents');
+        'Upload My Documents', 'documents', 'fin_invoice');
     finRecordMail($app, 'Deposit invoice', $ok);
     return '';
 }
