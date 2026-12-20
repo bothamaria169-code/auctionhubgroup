@@ -91,6 +91,9 @@ require_once __DIR__ . '/leads_helper.php';
 require_once __DIR__ . '/finance_helper.php';   // to-do list: application next-step WhatsApp
 $stats['leads_by_topic'] = leadWaitingByTopic();
 $stats['leads_waiting'] = array_sum($stats['leads_by_topic']);
+// Vehicle drafts (Import Vehicles) waiting for an admin to check and publish — menu badge and to-do
+$stats['stock_drafts'] = 0;
+try { if (ahgSchemaReady()) $stats['stock_drafts'] = (int)$pdo->query("SELECT COUNT(*) FROM stock_drafts WHERE status = 'draft'")->fetchColumn(); } catch (Exception $e) {}
 $stats['applications_waiting'] = 0;   // finance / pre-auction applications waiting on the office
 $stats['apps_by_kind'] = ['finance' => 0, 'preauction' => 0];
 try { if (ahgSchemaReady()) foreach ($pdo->query("SELECT kind, COUNT(*) n FROM client_applications WHERE status IN ('chosen','requested','invoiced','confirmed') GROUP BY kind") as $r) {
@@ -699,6 +702,7 @@ require_once 'header.php';
     ],
     'Vehicles' => [
       ['auctions',   'Auctions',            'fa-car',          0],
+      ['stock?view=drafts', 'Drafts to approve', 'fa-clipboard-check', (int)$stats['stock_drafts']],
       ['stock',      'Import Vehicles',     'fa-file-import',  0, array_keys($adminSubTabs['import'])],
       ['url:admin_sourcing.php', 'Sourcing Leads', 'fa-binoculars', 0],
       ['url:admin_bid_desk.php', 'Bid Desk',   'fa-gavel',    0],
@@ -729,6 +733,8 @@ require_once 'header.php';
       // Inside the Finance or Pre-Auction desk, its Enquiries tab (leads?topic=…) belongs to the same menu item
       if ($tab === 'applications' && $activeTab === 'leads' && isset($want['kind'])) return ($_GET['topic'] ?? '') === $want['kind'];
       if (!in_array($activeTab, array_merge([$tab], $item[4] ?? []), true)) return false;
+      // Drafts to approve and Import Vehicles share the stock page: only one lights up
+      if ($item[0] === 'stock' && ($_GET['view'] ?? '') === 'drafts') return false;
       foreach ($want as $k => $v) if (($_GET[$k] ?? '') !== $v) return false;
       return true;
   };
@@ -869,6 +875,7 @@ require_once 'header.php';
         ['apps_preauction',    'fa-handshake',      (int)$stats['apps_by_kind']['preauction'],     'Pre-auction requests to action', '?tab=applications&kind=preauction'],
         ['leads_preauction',   'fa-handshake',      (int)$stats['leads_by_topic']['preauction'],   'Pre-auction enquiries to contact', '?tab=leads&topic=preauction'],
         ['leads_general',      'fa-comments',       (int)$stats['leads_by_topic']['general'],      'General enquiries to contact', '?tab=leads&topic=general'],
+        ['stock_drafts', 'fa-clipboard-check', (int)$stats['stock_drafts'],  'Vehicle drafts to check and publish', '?tab=stock&view=drafts'],
         ['outbox',       'fa-inbox',         (int)$stats['outbox_waiting'],  'Client emails waiting for approval', '?tab=applications&view=outbox'],
         ['pop',          'fa-file-invoice',  (int)$stats['pending_pops'],    'Proofs of payment to approve',       '?tab=pop'],
         ['banking',      'fa-university',    (int)$stats['bank_requests'],   'Banking-detail requests',            '?tab=banking'],
@@ -6298,6 +6305,8 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
     $stPages    = max(1, (int)ceil($stCount / 20));
     $stDrafts   = $pdo->query("SELECT * FROM stock_drafts WHERE status = 'draft' ORDER BY posted_at DESC, id DESC LIMIT 20 OFFSET " . (($stPage - 1) * 20))->fetchAll();
     $stDone     = (int)$pdo->query("SELECT COUNT(*) FROM stock_drafts WHERE status = 'published'")->fetchColumn();
+    $stOnly     = ($_GET['view'] ?? '') === 'drafts';   // "Drafts to approve" menu item: drafts only, import tools folded away
+    $stQs       = $stOnly ? '&amp;view=drafts' : '';
     require_once __DIR__ . '/stock_import_helper.php';
     require_once __DIR__ . '/dealer_stock_helper.php';
     $stSources  = ahgSchemaReady() ? dealer_sources_all() : [];
@@ -6314,11 +6323,23 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
 ?>
     <div class="dashboard-header">
       <div>
-        <h1><i class="fas fa-file-import"></i> Stock Import</h1>
-        <p class="text-muted">Bring in old Facebook posts, branch or dealer stock lists and new branch stock as drafts, check them, then publish. <?= $stCount ?> draft<?= $stCount === 1 ? '' : 's' ?> waiting · <?= $stDone ?> published.</p>
+        <h1><i class="fas <?= $stOnly ? 'fa-clipboard-check' : 'fa-file-import' ?>"></i> <?= $stOnly ? 'Drafts to approve' : 'Stock Import' ?></h1>
+        <p class="text-muted"><?= $stOnly
+            ? 'Vehicles brought in from Facebook, dealers and stock lists. Nothing here is on the website yet: check each one, then publish it or skip it.'
+            : 'Bring in old Facebook posts, branch or dealer stock lists and new branch stock as drafts, check them, then publish.' ?>
+          <?= $stCount ?> draft<?= $stCount === 1 ? '' : 's' ?> waiting · <?= $stDone ?> published.</p>
       </div>
     </div>
 
+    <div class="st-jump">
+      <?php if ($stOnly): ?>
+        <a href="?tab=stock" class="btn btn-outline btn-sm"><i class="fas fa-file-import"></i> Import more vehicles</a>
+      <?php elseif ($stCount): ?>
+        <a href="?tab=stock&amp;view=drafts" class="st-jump-main"><i class="fas fa-clipboard-check"></i> <span><b><?= $stCount ?> draft<?= $stCount === 1 ? '' : 's' ?></b> waiting for approval</span> <span class="st-jump-go">Check them &rarr;</span></a>
+      <?php endif; ?>
+    </div>
+
+    <div id="stTools"<?= $stOnly ? ' hidden' : '' ?>>
     <div class="grid-2" style="align-items:start;margin-bottom:1.5rem;">
       <!-- Facebook export -->
       <div class="card">
@@ -6464,9 +6485,12 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
       </form>
     </div>
 
-    <h3 style="margin:0 0 .75rem;">Drafts to check <span class="av-tab-count"><?= $stCount ?></span></h3>
+    </div><!-- /#stTools -->
+
+    <h3 id="stDrafts" style="margin:0 0 .75rem;scroll-margin-top:90px;">Drafts to check <span class="av-tab-count"><?= $stCount ?></span>
+      <?php if ($stPages > 1): ?><small class="text-muted" style="font-weight:500;font-size:.8rem">page <?= $stPage ?> of <?= $stPages ?></small><?php endif; ?></h3>
     <?php if (!$stDrafts): ?>
-      <div class="card" style="text-align:center;color:#889;">No drafts waiting. Import a Facebook export or add new stock above.</div>
+      <div class="card" style="text-align:center;color:#889;">No drafts waiting. <a href="?tab=stock">Import vehicles</a> from Facebook, a dealer or a stock list.</div>
     <?php endif; ?>
     <div class="st-grid">
       <?php foreach ($stDrafts as $d): $ph = json_decode($d['photos'] ?: '[]', true) ?: []; ?>
@@ -6519,7 +6543,7 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
     <?php if ($stPages > 1): ?>
     <nav class="av-pagination">
       <?php for ($p = 1; $p <= $stPages; $p++): ?>
-        <a href="?tab=stock&amp;spage=<?= $p ?>" class="av-page-btn <?= $p === $stPage ? 'active' : '' ?>"><?= $p ?></a>
+        <a href="?tab=stock<?= $stQs ?>&amp;spage=<?= $p ?>#stDrafts" class="av-page-btn <?= $p === $stPage ? 'active' : '' ?>"><?= $p ?></a>
       <?php endfor; ?>
     </nav>
     <?php endif; ?>
@@ -6541,7 +6565,20 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
       .st-actions { display:flex; flex-wrap:wrap; gap:.4rem; }
       .st-msg:empty { display:none; }
       .st-card details summary { cursor:pointer; font-size:.8rem; font-weight:600; color:#1565c0; }
-      @media (max-width:480px) { .st-grid { grid-template-columns:1fr; } }
+      .st-jump { margin:0 0 1.25rem; }
+      .st-jump:empty { display:none; }
+      .st-jump-main { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; padding:.85rem 1rem; border-radius:10px; background:#fff8e1; border:1px solid #ffe082; color:#5d4037; text-decoration:none; font-size:.95rem; }
+      .st-jump-main > i { color:#f57f17; font-size:1.2rem; }
+      .st-jump-go { margin-left:auto; font-weight:700; color:#005BA1; white-space:nowrap; }
+      @media (max-width:600px) {
+        .st-grid { grid-template-columns:1fr; }
+        .st-card .grid-2 { grid-template-columns:1fr 1fr !important; }
+        .st-card .form-control { font-size:16px; }            /* no iOS zoom when a field is tapped */
+        .st-actions .btn { flex:1 1 calc(50% - .4rem); min-height:42px; justify-content:center; }
+        .st-ph { flex-basis:84px; height:62px; }
+        .av-pagination { flex-wrap:wrap; }
+        .av-page-btn { min-width:42px; min-height:42px; }
+      }
       .dl-form { flex-direction:row; flex-wrap:wrap; align-items:flex-end; }
       .dl-form label { flex:1 1 220px; }
       .dl-head, .dl-foot { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; margin:1rem 0 .5rem; }
