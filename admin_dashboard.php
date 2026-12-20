@@ -6298,6 +6298,9 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
     $stPages    = max(1, (int)ceil($stCount / 20));
     $stDrafts   = $pdo->query("SELECT * FROM stock_drafts WHERE status = 'draft' ORDER BY posted_at DESC, id DESC LIMIT 20 OFFSET " . (($stPage - 1) * 20))->fetchAll();
     $stDone     = (int)$pdo->query("SELECT COUNT(*) FROM stock_drafts WHERE status = 'published'")->fetchColumn();
+    require_once __DIR__ . '/stock_import_helper.php';
+    require_once __DIR__ . '/dealer_stock_helper.php';
+    $stSources  = ahgSchemaReady() ? dealer_sources_all() : [];
     $branchOpts = function ($sel) use ($stBranches) {
         $o = '<option value="">— Branch —</option>';
         foreach ($stBranches as $id => $n) $o .= '<option value="' . (int)$id . '"' . ((int)$sel === (int)$id ? ' selected' : '') . '>' . e($n) . '</option>';
@@ -6406,6 +6409,61 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
       </div>
     </div>
 
+    <!-- Saved dealers: the same reader, re-run every night by cron_dealer_sync.php (ported from EasyAuctions' dealers:sync) -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <h3 style="margin-top:0"><i class="fas fa-rotate"></i> Saved dealers: new stock every night</h3>
+      <p class="text-muted" style="font-size:.85rem;margin-top:0;">
+        Save a branch's or partner dealer's stock link (feed, export link or website) and tick <strong>Every night</strong>.
+        At 03:00 it is read again: new vehicles with photos come in as <strong>hidden drafts</strong> below (up to <?= DEALER_SYNC_MAX_NEW ?> a night, duplicates skipped),
+        and vehicles the dealer no longer lists are shown here as <strong>gone at the dealer</strong> for you to check. Nothing is published, closed or deleted by itself.
+        Only for our branches and dealers who agreed. Facebook pages can't be read this way (they need a login): use <em>Paste from a dealer</em> for those.
+      </p>
+      <div id="dsResult"></div>
+      <?php foreach ($stSources as $s): $goneList = dealer_gone_list($s); ?>
+      <div class="ds-row" data-id="<?= (int)$s['id'] ?>">
+        <div class="ds-main">
+          <strong><?= e($s['name']) ?></strong>
+          <?= $s['nightly'] ? '<span class="ds-tag">Every night</span>' : '<span class="ds-tag ds-off">By hand</span>' ?>
+          <small><?= e($stBranches[$s['branch_id']] ?? 'No branch') ?> · <a href="<?= e($s['link']) ?>" target="_blank" rel="noopener noreferrer"><?= e(mb_strimwidth($s['link'], 0, 60, '…')) ?></a></small>
+          <small class="<?= $s['last_ok'] === null ? '' : ($s['last_ok'] ? 'ds-ok' : 'ds-bad') ?>">
+            <?= $s['last_run_at'] ? 'Last read ' . e(date('j M H:i', strtotime($s['last_run_at']))) . ': ' . e($s['last_result']) : 'Not read yet.' ?>
+          </small>
+          <?php if ($goneList): ?>
+          <details class="ds-gone">
+            <summary><?= count($goneList) ?> gone at the dealer: check these</summary>
+            <ul>
+              <?php foreach ($goneList as $g): ?>
+              <li><?= e($g['title']) ?> ·
+                <?php if ($g['status'] === 'published' && $g['auction_id']): ?>
+                  <a href="auction.php?id=<?= (int)$g['auction_id'] ?>" target="_blank">lot #<?= (int)$g['auction_id'] ?></a> (live on our site)
+                <?php else: ?>
+                  <a href="#st-<?= (int)$g['id'] ?>">draft #<?= (int)$g['id'] ?></a>
+                <?php endif; ?>
+              </li>
+              <?php endforeach; ?>
+            </ul>
+            <button type="button" class="btn btn-sm btn-secondary ds-clear">Mark as checked</button>
+          </details>
+          <?php endif; ?>
+        </div>
+        <div class="ds-actions">
+          <button type="button" class="btn btn-sm btn-primary ds-run"><i class="fas fa-rotate"></i> Re-read now</button>
+          <button type="button" class="btn btn-sm btn-secondary ds-edit"
+                  data-name="<?= e($s['name']) ?>" data-link="<?= e($s['link']) ?>" data-branch="<?= (int)$s['branch_id'] ?>" data-nightly="<?= (int)$s['nightly'] ?>">Edit</button>
+          <button type="button" class="btn btn-sm btn-danger ds-del">Remove</button>
+        </div>
+      </div>
+      <?php endforeach; ?>
+      <form id="dsForm" class="st-form dl-form" style="margin-top:1rem;">
+        <input type="hidden" name="id" value="">
+        <label>Dealer or branch name *<input type="text" name="name" class="form-control" maxlength="120" placeholder="Boksburg Branch website" required></label>
+        <label>Stock link *<input type="url" name="link" class="form-control" maxlength="500" placeholder="https://dealer.co.za/used-cars/" required></label>
+        <label>Branch<select name="branch_id" class="form-control"><?= $branchOpts(null) ?></select></label>
+        <label style="flex:0 0 auto;flex-direction:row;align-items:center;gap:.4rem;font-weight:600"><input type="checkbox" name="nightly" value="1" checked> Every night</label>
+        <button type="submit" class="btn btn-primary" id="dsSave"><i class="fas fa-floppy-disk"></i> Save dealer</button>
+      </form>
+    </div>
+
     <h3 style="margin:0 0 .75rem;">Drafts to check <span class="av-tab-count"><?= $stCount ?></span></h3>
     <?php if (!$stDrafts): ?>
       <div class="card" style="text-align:center;color:#889;">No drafts waiting. Import a Facebook export or add new stock above.</div>
@@ -6495,6 +6553,17 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
       .dl-row small { display:block; color:#778; font-size:.74rem; }
       .dl-row.dl-taken { opacity:.55; cursor:default; }
       .dl-price { font-weight:700; color:#003f73; text-align:right; white-space:nowrap; }
+      .ds-row { display:flex; justify-content:space-between; align-items:flex-start; gap:.75rem; flex-wrap:wrap; padding:.7rem 0; border-bottom:1px solid #eef2f7; }
+      .ds-main { flex:1 1 320px; min-width:0; }
+      .ds-main small { display:block; color:#667; font-size:.78rem; margin-top:.15rem; overflow-wrap:anywhere; }
+      .ds-main small.ds-ok { color:#2e7d32; }
+      .ds-main small.ds-bad { color:#c62828; }
+      .ds-tag { display:inline-block; font-size:.7rem; font-weight:700; background:#e3f2fd; color:#1565c0; border-radius:10px; padding:.05rem .5rem; margin-left:.35rem; }
+      .ds-tag.ds-off { background:#eceff1; color:#607d8b; }
+      .ds-actions { display:flex; gap:.35rem; flex-wrap:wrap; }
+      .ds-gone { margin-top:.4rem; font-size:.82rem; }
+      .ds-gone summary { cursor:pointer; color:#e65100; font-weight:600; }
+      .ds-gone ul { margin:.35rem 0 .5rem 1.1rem; padding:0; }
     </style>
     <script>
     (function () {
@@ -6602,6 +6671,42 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
         try { const last = localStorage.getItem('ahg_dl_batch'); if (last) dlShow(last); } catch (e) {}
 
         // Paste from a dealer
+        // Saved dealers: save / edit / re-read now / remove / mark gone list checked
+        const dsOut = document.getElementById('dsResult'), dsForm = document.getElementById('dsForm');
+        const dsPost = async (action, id) => { const fd = new FormData(); fd.append('action', action); fd.append('id', id); return post(fd); };
+        dsForm.addEventListener('submit', async e => {
+            e.preventDefault();
+            const fd = new FormData(dsForm); fd.append('action', 'dealer_source_save');
+            const b = document.getElementById('dsSave'); b.disabled = true;
+            try { const d = await post(fd); say(dsOut, d.success, d.message); if (d.success) setTimeout(() => location.reload(), 1000); }
+            catch { say(dsOut, false, 'Could not save. Try again.'); }
+            b.disabled = false;
+        });
+        document.querySelectorAll('.ds-row').forEach(row => {
+            const id = row.dataset.id;
+            row.querySelector('.ds-edit').addEventListener('click', ev => {
+                const t = ev.currentTarget, el = dsForm.elements;
+                el.namedItem('id').value = id; el.namedItem('name').value = t.dataset.name; el.namedItem('link').value = t.dataset.link;
+                el.namedItem('branch_id').value = t.dataset.branch === '0' ? '' : t.dataset.branch; el.namedItem('nightly').checked = t.dataset.nightly === '1';
+                document.getElementById('dsSave').innerHTML = '<i class="fas fa-floppy-disk"></i> Save changes';
+                dsForm.scrollIntoView({behavior: 'smooth', block: 'center'}); el.namedItem('name').focus();
+            });
+            row.querySelector('.ds-del').addEventListener('click', async () => {
+                if (!confirm('Remove this saved dealer? Drafts and lots already taken from it are kept.')) return;
+                const d = await dsPost('dealer_source_delete', id); say(dsOut, d.success, d.message); if (d.success) row.remove();
+            });
+            row.querySelector('.ds-run').addEventListener('click', async ev => {
+                const b = ev.currentTarget; b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reading… (a website can take a few minutes)';
+                try { const d = await dsPost('dealer_source_run', id); say(dsOut, d.success, d.message); setTimeout(() => location.reload(), d.success ? 2500 : 4000); }
+                catch { say(dsOut, false, 'Reading stopped (connection or timeout). The nightly run will try again, or press Re-read now later.'); }
+                b.disabled = false; b.innerHTML = '<i class="fas fa-rotate"></i> Re-read now';
+            });
+            const clr = row.querySelector('.ds-clear');
+            if (clr) clr.addEventListener('click', async () => {
+                const d = await dsPost('dealer_source_gone_clear', id); say(dsOut, d.success, d.message); if (d.success) row.querySelector('.ds-gone').remove();
+            });
+        });
+
         document.getElementById('saForm').addEventListener('submit', async e => {
             e.preventDefault();
             const out = document.getElementById('saResult'), fd = new FormData(e.target);

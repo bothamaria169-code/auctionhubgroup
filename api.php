@@ -3849,6 +3849,66 @@ switch ($action) {
         ok($r);
     }
 
+    // Saved dealers: add / change one (name, branch, stock link, re-read every night)
+    case 'dealer_source_save': {
+        $admin = adminOnly();
+        require_once __DIR__ . '/stock_import_helper.php';
+        require_once __DIR__ . '/dealer_stock_helper.php';
+        if (!ahgSchemaReady()) fail('The database is not ready for saved dealers (see the error log).');
+        $id      = (int)($_POST['id'] ?? 0);
+        $name    = mb_substr(trim(strip_tags($_POST['name'] ?? '')), 0, 120);
+        $link    = trim($_POST['link'] ?? '');
+        $branch  = (int)($_POST['branch_id'] ?? 0) ?: null;
+        $nightly = !empty($_POST['nightly']) ? 1 : 0;
+        if (mb_strlen($name) < 2) fail('Enter the dealer or branch name.');
+        if (mb_strlen($link) > 500 || !filter_var($link, FILTER_VALIDATE_URL) || !dealer_public_url($link)) fail('Enter the dealer\'s stock link (a public https:// address).');
+        if ($id) {
+            if (!dealer_source_get($id)) fail('That dealer is no longer saved.');
+            $st = $pdo->prepare("UPDATE dealer_sources SET name = ?, branch_id = ?, link = ?, nightly = ? WHERE id = ?");
+            $st->execute([$name, $branch, $link, $nightly, $id]);
+        } else {
+            $st = $pdo->prepare("INSERT INTO dealer_sources (name, branch_id, link, nightly, created_by) VALUES (?, ?, ?, ?, ?)");
+            $st->execute([$name, $branch, $link, $nightly, (int)$admin['sub']]);
+            $id = (int)$pdo->lastInsertId();
+        }
+        logAdminAction($admin, 'dealer_source_save', null, ['dealer_source' => $id, 'name' => $name, 'nightly' => $nightly]);
+        ok(['message' => 'Dealer saved.' . ($nightly ? ' It is re-read every night at 03:00.' : ''), 'id' => $id]);
+    }
+
+    // Saved dealers: remove one (its drafts and lots stay)
+    case 'dealer_source_delete': {
+        $admin = adminOnly();
+        ahgSchemaReady();
+        $id = (int)($_POST['id'] ?? 0);
+        $pdo->prepare("DELETE FROM dealer_sources WHERE id = ?")->execute([$id]);
+        logAdminAction($admin, 'dealer_source_delete', null, ['dealer_source' => $id]);
+        ok(['message' => 'Dealer removed. Drafts and lots from it are kept.']);
+    }
+
+    // Saved dealers: re-read one now (same as the nightly run)
+    case 'dealer_source_run': {
+        $admin = adminOnly();
+        require_once __DIR__ . '/stock_import_helper.php';
+        require_once __DIR__ . '/dealer_stock_helper.php';
+        ahgSchemaReady();
+        @set_time_limit(600);
+        $src = dealer_source_get((int)($_POST['id'] ?? 0));
+        if (!$src) fail('That dealer is no longer saved.');
+        $r = dealer_sync_source($src, (int)$admin['sub']);
+        logAdminAction($admin, 'dealer_source_run', null, ['dealer_source' => (int)$src['id'], 'result' => $r['message']]);
+        $r['ok'] ? ok(['message' => $src['name'] . ': ' . $r['message'], 'added' => $r['added']]) : fail($src['name'] . ': ' . $r['message']);
+    }
+
+    // Saved dealers: the admin has checked the "gone at the dealer" list
+    case 'dealer_source_gone_clear': {
+        $admin = adminOnly();
+        ahgSchemaReady();
+        $id = (int)($_POST['id'] ?? 0);
+        $pdo->prepare("UPDATE dealer_sources SET gone_refs = NULL WHERE id = ?")->execute([$id]);
+        logAdminAction($admin, 'dealer_source_gone_clear', null, ['dealer_source' => $id]);
+        ok(['message' => 'Marked as checked.']);
+    }
+
     // New stock from a branch: photos + details → draft
     case 'stock_new': {
         $admin = adminOnly();

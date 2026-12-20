@@ -1113,3 +1113,133 @@ function dealer_take(array $batch, array $indexes, int $adminId): array
     }
     return $stats;
 }
+
+// ── Saved dealers: re-read every night (cron_dealer_sync.php) ─────
+
+/** New vehicles taken from one dealer per run; the rest come in on the next run */
+const DEALER_SYNC_MAX_NEW = 25;
+
+/** @return list<array<string, mixed>> */
+function dealer_sources_all(bool $nightlyOnly = false): array
+{
+    global $pdo;
+    return $pdo->query("SELECT * FROM dealer_sources" . ($nightlyOnly ? " WHERE nightly = 1" : "") . " ORDER BY name, id")->fetchAll();
+}
+
+/** @return array<string, mixed>|null */
+function dealer_source_get(int $id): ?array
+{
+    global $pdo;
+    $st = $pdo->prepare("SELECT * FROM dealer_sources WHERE id = ?");
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+/**
+ * Re-reads one saved dealer link. New vehicles (with photos, not taken before) become hidden
+ * drafts, up to DEALER_SYNC_MAX_NEW a run. Vehicles the dealer listed last time but no longer
+ * lists are remembered as "gone at dealer" for the admin to check: nothing is closed or deleted.
+ *
+ * @return array{ok: bool, message: string, added: int}
+ */
+function dealer_sync_source(array $src, ?int $adminId = null): array
+{
+    if (!dealer_public_url((string) $src['link'])) {
+        return dealer_sync_save($src, false, 'The link is not a public web address.');
+    }
+    try {
+        $batch = dealer_get_batch(dealer_load_batch((int) ($src['branch_id'] ?? 0) ?: null, null, '', (string) $src['link']));
+    } catch (RuntimeException $e) {
+        return dealer_sync_save($src, false, 'Could not read: ' . $e->getMessage() . ' Nothing changed.');
+    }
+    return dealer_sync_batch($src, $batch, $adminId);
+}
+
+/** Stores the outcome of a run on the saved dealer */
+function dealer_sync_save(array $src, bool $ok, string $msg, ?array $refs = null, ?array $gone = null, int $added = 0): array
+{
+    global $pdo;
+    $json = static fn(?array $a) => $a === null ? null : json_encode(array_values($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $pdo->prepare("UPDATE dealer_sources SET last_run_at = NOW(), last_ok = ?, last_result = ?,
+                   last_refs = COALESCE(?, last_refs), gone_refs = COALESCE(?, gone_refs) WHERE id = ?")
+        ->execute([(int) $ok, mb_substr($msg, 0, 255), $json($refs), $json($gone), (int) $src['id']]);
+    return ['ok' => $ok, 'message' => $msg, 'added' => $added];
+}
+
+/** The part of a run after the list is read: take new vehicles, work out which are gone */
+function dealer_sync_batch(array $src, ?array $batch, ?int $adminId = null): array
+{
+    if (!$batch || !$batch['vehicles']) {
+        return dealer_sync_save($src, false, 'No vehicles read. Nothing changed.');
+    }
+    $refs = array_values(array_unique(array_map(static fn($v) => (string) $v['ref'], $batch['vehicles'])));
+    $taken = dealer_taken($batch);
+    $new = $noPhotos = [];
+    foreach ($batch['vehicles'] as $i => $v) {
+        if (isset($taken[$v['ref']])) {
+            continue;
+        }
+        if (empty($v['images'])) {
+            $noPhotos[] = $i;
+        } else {
+            $new[] = $i;
+        }
+    }
+    $picks = array_slice($new, 0, DEALER_SYNC_MAX_NEW);
+    $r = $picks ? dealer_take($batch, $picks, (int) ($adminId ?? $src['created_by'] ?? 0)) : ['added' => 0, 'skipped' => 0, 'photos' => 0];
+
+    // Gone at the dealer: only trusted when this read is not much smaller than the last one
+    // (a half-loaded website must not make the whole stock look sold).
+    $last = json_decode((string) ($src['last_refs'] ?? ''), true) ?: [];
+    $prevGone = json_decode((string) ($src['gone_refs'] ?? ''), true) ?: [];
+    $gone = null;
+    $note = '';
+    if (!$last) {
+        $gone = [];
+    } elseif (count($refs) >= count($last) * 0.5) {
+        $gone = array_values(array_unique(array_merge(array_diff($prevGone, $refs), array_diff($last, $refs))));
+    } else {
+        $note = ' Under half the usual vehicles were read, so none were marked gone.';
+    }
+
+    $parts = [count($refs) . ' at the dealer', $r['added'] . ' new draft' . ($r['added'] === 1 ? '' : 's') . ($r['photos'] ? ' (' . $r['photos'] . ' photo' . ($r['photos'] === 1 ? '' : 's') . ')' : '')];
+    if (count($new) > count($picks)) {
+        $parts[] = (count($new) - count($picks)) . ' more next run';
+    }
+    if ($noPhotos) {
+        $parts[] = count($noPhotos) . ' without photos left out';
+    }
+    $goneCount = count($gone ?? $prevGone);
+    if ($goneCount) {
+        $parts[] = $goneCount . ' gone at the dealer';
+    }
+    return dealer_sync_save($src, true, implode(' · ', $parts) . '.' . $note, $note === '' ? $refs : null, $gone, $r['added']);
+}
+
+/**
+ * Our drafts and lots for the vehicles a dealer no longer lists.
+ *
+ * @return list<array{ref: string, id: int, title: string, status: string, auction_id: ?int}>
+ */
+function dealer_gone_list(array $src): array
+{
+    global $pdo;
+    $gone = json_decode((string) ($src['gone_refs'] ?? ''), true) ?: [];
+    if (!$gone) {
+        return [];
+    }
+    $branchId = (int) ($src['branch_id'] ?? 0) ?: null;
+    $st = $pdo->prepare("SELECT id, title, status, auction_id FROM stock_drafts WHERE source = 'dealer' AND source_ref = ?");
+    $out = [];
+    foreach (array_slice($gone, 0, 200) as $ref) {
+        $st->execute([dealer_draft_ref($branchId, (string) $ref)]);
+        if ($d = $st->fetch()) {
+            if ($d['status'] === 'skipped') {
+                continue;   // the admin already left this one out
+            }
+            $out[] = ['ref' => (string) $ref, 'id' => (int) $d['id'], 'title' => (string) $d['title'],
+                      'status' => (string) $d['status'], 'auction_id' => $d['auction_id'] !== null ? (int) $d['auction_id'] : null];
+        }
+    }
+    return $out;
+}

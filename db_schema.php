@@ -105,6 +105,22 @@ const AHG_SCHEMA_TABLES = [
             UNIQUE KEY uq_draft_source (source, source_ref),
             INDEX idx_draft_status (status, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    // Admin → New stock: saved dealer / branch stock links, re-read every night (cron_dealer_sync.php)
+    'dealer_sources' => "
+        CREATE TABLE IF NOT EXISTS dealer_sources (
+            id           INT AUTO_INCREMENT PRIMARY KEY,
+            name         VARCHAR(120)  NOT NULL,
+            branch_id    INT           NULL,
+            link         VARCHAR(500)  NOT NULL,
+            nightly      TINYINT(1)    NOT NULL DEFAULT 1,
+            last_run_at  DATETIME      NULL,
+            last_ok      TINYINT(1)    NULL,
+            last_result  VARCHAR(255)  NULL,
+            last_refs    MEDIUMTEXT    NULL,
+            gone_refs    MEDIUMTEXT    NULL,
+            created_by   INT           NULL,
+            created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     // Website enquiry forms (Contact page, vehicle pages) — leads_helper.php
     'enquiries' => "
         CREATE TABLE IF NOT EXISTS enquiries (
