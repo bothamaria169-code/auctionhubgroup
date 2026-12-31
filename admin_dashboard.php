@@ -6621,14 +6621,43 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
             const bar = document.getElementById('stFbProgress');
             btn.disabled = true; bar.hidden = false; out.innerHTML = '';
             let file = null, offset = 0, added = 0, skipped = 0;
+            // Send a picked ZIP in 8 MB parts, so large Facebook exports are not refused by the server's upload limit
+            const sendZip = async (zipFile) => {
+                const CHUNK = 8 * 1048576, total = Math.max(1, Math.ceil(zipFile.size / CHUNK));
+                const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+                for (let i = 0; i < total; i++) {
+                    const part = zipFile.slice(i * CHUNK, Math.min(zipFile.size, (i + 1) * CHUNK));
+                    let tries = 0;
+                    while (true) {
+                        say(out, true, `Sending the ZIP: part ${i + 1} of ${total}…`);
+                        const cf = new FormData();
+                        cf.append('action', 'stock_import_fb_chunk');
+                        cf.append('upload_id', id); cf.append('index', i); cf.append('total', total); cf.append('size', zipFile.size);
+                        cf.append('chunk', part, 'part');
+                        try {
+                            const cd = await post(cf);
+                            if (cd.success) break;
+                            throw new Error(cd.message);
+                        } catch (err) {
+                            if (++tries >= 3) throw err;
+                        }
+                    }
+                }
+                const ff = new FormData();
+                ff.append('action', 'stock_import_fb_finish');
+                ff.append('upload_id', id); ff.append('size', zipFile.size);
+                const fd2 = await post(ff);
+                if (!fd2.success) throw new Error(fd2.message);
+                return fd2.file;
+            };
             try {
+                if (!f.inbox_file.value && f.zip.files[0]) file = await sendZip(f.zip.files[0]);
                 while (true) {
                     const fd = new FormData();
                     fd.append('action', 'stock_import_fb');
                     fd.append('branch_id', f.branch_id.value);
                     fd.append('offset', offset);
                     if (file) fd.append('inbox_file', file);
-                    else if (f.zip.files[0]) fd.append('zip', f.zip.files[0]);
                     else fd.append('inbox_file', f.inbox_file.value);
                     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Importing…';
                     const d = await post(fd);
@@ -6640,7 +6669,10 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
                     if (d.next === null) { setTimeout(() => location.reload(), 1500); break; }
                     offset = d.next;
                 }
-            } catch { say(out, false, 'The import stopped (connection or timeout). Press Import again: it carries on where it stopped.'); }
+            } catch (err) {
+                // Server messages arrive as plain Error objects; network problems do not
+                say(out, false, (err && err.name === 'Error' && err.message) ? err.message : 'The import stopped (connection or timeout). Press Import again: it carries on where it stopped.');
+            }
             btn.disabled = false; btn.innerHTML = '<i class="fas fa-file-import"></i> Import posts';
         });
 

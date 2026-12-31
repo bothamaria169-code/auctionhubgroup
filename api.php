@@ -3801,6 +3801,56 @@ switch ($action) {
         ok($r + ['file' => $name]);
     }
 
+    // Large Facebook ZIPs: the browser sends the file in parts (each part is a small request,
+    // so the server's upload size limit no longer applies to the whole ZIP).
+    case 'stock_import_fb_chunk': {
+        adminOnly();
+        require_once __DIR__ . '/stock_import_helper.php';
+        @set_time_limit(120);
+        $id    = (string)($_POST['upload_id'] ?? '');
+        $index = (int)($_POST['index'] ?? -1);
+        $total = (int)($_POST['total'] ?? 0);
+        $size  = (int)($_POST['size'] ?? 0);
+        $chunk = 8 * 1048576;
+        if (!preg_match('/^[a-f0-9]{16,64}$/', $id) || $index < 0 || $total < 1 || $index >= $total
+            || $size < 1 || $size > 2147483648 || $total !== (int)ceil($size / $chunk)) {
+            fail('The ZIP upload was interrupted. Choose the file again.');
+        }
+        if (empty($_FILES['chunk']['tmp_name']) || ($_FILES['chunk']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+            fail('A part of the ZIP did not arrive. Press Import again.');
+        }
+        $expected = ($index < $total - 1) ? $chunk : ($size - $chunk * ($total - 1));
+        if ((int)$_FILES['chunk']['size'] !== $expected) fail('A part of the ZIP is the wrong size. Press Import again.');
+        $inbox = stockImportDir() . '/inbox';
+        $part  = "$inbox/upload-$id.part";
+        $have  = is_file($part) ? filesize($part) : 0;
+        if ($index * $chunk > $have) fail('Earlier parts are missing. Press Import again.');
+        $fh = fopen($part, 'c+b');
+        if (!$fh) fail('Could not save the ZIP on the server.');
+        fseek($fh, $index * $chunk);
+        fwrite($fh, file_get_contents($_FILES['chunk']['tmp_name']));
+        fclose($fh);
+        ok(['received' => $index + 1, 'total' => $total]);
+    }
+
+    case 'stock_import_fb_finish': {
+        $admin = adminOnly();
+        require_once __DIR__ . '/stock_import_helper.php';
+        $id    = (string)($_POST['upload_id'] ?? '');
+        $size  = (int)($_POST['size'] ?? 0);
+        if (!preg_match('/^[a-f0-9]{16,64}$/', $id)) fail('The ZIP upload was interrupted. Choose the file again.');
+        $inbox = stockImportDir() . '/inbox';
+        $part  = "$inbox/upload-$id.part";
+        if (!is_file($part) || filesize($part) !== $size) fail('The ZIP is incomplete. Press Import again to resend the parts.');
+        $zip = new ZipArchive();
+        if ($zip->open($part) !== true) { @unlink($part); fail('That file is not a valid ZIP.'); }
+        $zip->close();
+        $name = 'facebook-' . date('Ymd-His') . '-' . substr($id, 0, 6) . '.zip';
+        if (!rename($part, "$inbox/$name")) fail('Could not save the ZIP on the server.');
+        logAdminAction($admin, 'stock_import_upload', null, ['file' => $name, 'mb' => round($size / 1048576, 1)]);
+        ok(['file' => $name]);
+    }
+
     // Dealer / branch stock list (ported from BidCo): a file or a link → a batch to pick from
     case 'dealer_load': {
         $admin = adminOnly();
