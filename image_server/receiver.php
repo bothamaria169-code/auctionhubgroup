@@ -53,6 +53,22 @@ function imgCleanFolder(string $folder): ?string {
     return $folder;
 }
 
+/** Pre-made copies at 240, 600 and 1200 wide (name.w240.jpg ...). The site picks one per width. */
+function imgMakeSizes(string $path, string $ext): void {
+    if (!class_exists('Imagick')) return;
+    foreach ([240, 600, 1200] as $w) {
+        try {
+            $im = new Imagick($path);
+            $im->autoOrient();
+            if ($im->getImageWidth() > $w) $im->resizeImage($w, 0, Imagick::FILTER_LANCZOS, 1);
+            $im->stripImage();
+            if ($ext === 'jpg') { $im->setImageFormat('jpeg'); $im->setImageCompressionQuality(82); }
+            $im->writeImage(substr($path, 0, -strlen($ext) - 1) . ".w$w." . $ext);
+            $im->destroy();
+        } catch (Throwable $e) { /* the original is still saved; that size just is not there */ }
+    }
+}
+
 if ($action === 'upload') {
     $folder = imgCleanFolder((string)($_POST['folder'] ?? ''));
     if ($folder === null) imgReply(400, ['success' => false, 'message' => 'Bad folder.']);
@@ -78,6 +94,7 @@ if ($action === 'upload') {
     $dir = $filesRoot . ($folder !== '' ? '/' . $folder : '');
     if (!is_dir($dir) && !mkdir($dir, 0755, true)) imgReply(500, ['success' => false, 'message' => 'Cannot create folder.']);
     if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $fileName)) imgReply(500, ['success' => false, 'message' => 'Could not save file.']);
+    imgMakeSizes($dir . '/' . $fileName, $ext);
 
     $filePath = '/' . ($folder !== '' ? $folder . '/' : '') . $fileName;
     imgReply(200, [
@@ -97,6 +114,10 @@ if ($action === 'delete') {
     }
     $full = $filesRoot . $path;
     $ok   = is_file($full) && @unlink($full);
+    if ($ok) {                                   // remove the size copies too
+        $ext = pathinfo($full, PATHINFO_EXTENSION);
+        foreach ([240, 600, 1200] as $w) @unlink(substr($full, 0, -strlen($ext) - 1) . ".w$w." . $ext);
+    }
     imgReply($ok ? 200 : 404, ['success' => $ok, 'message' => $ok ? 'Deleted.' : 'File not found.']);
 }
 

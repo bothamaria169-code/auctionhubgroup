@@ -354,6 +354,15 @@ function cldImg(?string $url, int $width): string {
     if ($url === '') return $url;
     $url = imgHost($url);
 
+    // Our image server: each photo has pre-made copies at 240, 600 and 1200 wide
+    // (name.w240.jpg etc., made by the image server). Pick the smallest that fits.
+    if (defined('IMAGE_SERVER_PUBLIC_URL') && strpos($url, IMAGE_SERVER_PUBLIC_URL . '/files/pva/') === 0
+        && preg_match('#\.(jpe?g|png|webp)$#i', $url)) {
+        $pick = 1200;
+        foreach ([240, 600, 1200] as $size) { if ($size >= $width) { $pick = $size; break; } }
+        return preg_replace('#\.(jpe?g|png|webp)$#i', '.w' . $pick . '.$1', $url);
+    }
+
     if (defined('IMAGEKIT_URL_ENDPOINT') && strpos($url, IMAGEKIT_URL_ENDPOINT . '/') === 0) {
         $rest = substr($url, strlen(IMAGEKIT_URL_ENDPOINT) + 1);
         if (strpos($rest, 'tr:') === 0 || strpos($url, 'tr=') !== false) return $url;
