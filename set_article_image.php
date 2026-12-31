@@ -50,9 +50,9 @@ function ahg_img_for(string $title, string $slug): ?string {
         $src = 'https://image.pollinations.ai/prompt/' . rawurlencode($prompt)
              . '?width=1280&height=720&nologo=true&model=flux&seed=' . random_int(1, 999999);
     }
-    if (imagekitPrivateKey() !== '') {
+    if (imageServerConfigured()) {
         try {
-            return uploadToImageKit($src, 'pva/news/' . date('Y'), 'news-' . $slug)['url'];
+            return uploadToImageServer($src, 'pva/news/' . date('Y'), 'news-' . $slug)['url'];
         } catch (\Throwable $e) { /* fall back to direct URL */ }
     }
     return $src;

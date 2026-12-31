@@ -7,7 +7,7 @@
 // Usage:
 //   require_once 'imagekit_helper.php';
 //
-//   $up = uploadToImageKit($_FILES['photo']['tmp_name'], 'pva/team', 'team-jane-doe');
+//   $up = uploadToImageServer($_FILES['photo']['tmp_name'], 'pva/team', 'team-jane-doe');
 //   // $up['url']     → stored in the table's image URL column
 //   // $up['file_id'] → stored in its cloudinary_public_id column (the column
 //   //                  keeps its old name) so the file can be deleted later
@@ -48,29 +48,25 @@ function imagekitPrivateKey(): string
 // ── Upload ────────────────────────────────────────────────────
 
 /**
- * Upload a local file or remote image URL to ImageKit.
- *
- * ImageKit adds a short random suffix to every file name
- * (lot-001-toyota-2022-main_Ab12Cd34.jpg), so an upload can never replace
- * another lot's photo that happens to have the same name.
+ * Upload a local file or remote image URL to the image server (the Contabo
+ * setup on this PC, behind the Cloudflare tunnel). Replaces ImageKit for all
+ * new uploads. The receiver is image_server/receiver.php.
  *
  * @param  string $source  Local file path OR http(s) URL
  * @param  string $folder  e.g. 'pva/vehicles/2026'
- * @param  string $name    File name without extension (slugged here); the
- *                         extension comes from the image's real type
+ * @param  string $name    Name hint (slugged here); a random suffix is added
+ *                         by the server so names never collide
  * @return array{url: string, file_id: string, file_path: string, width: int, height: int}
  * @throws RuntimeException on any failure
  */
-function uploadToImageKit(string $source, string $folder, string $name): array
+function uploadToImageServer(string $source, string $folder, string $name): array
 {
-    $key = imagekitPrivateKey();
-    if ($key === '') {
-        throw new RuntimeException('ImageKit private key not found. Add it to ahg_secrets.php in the folder above the site.');
+    if (!imageServerConfigured()) {
+        throw new RuntimeException('Image server is not configured (IMAGE_SERVER_KEY / IMAGE_SERVER_UPLOAD_URL).');
     }
 
-    // Remote images are downloaded here rather than handed to ImageKit as a
-    // URL, so slow sources (AI image generators can take 20+ seconds) run on
-    // our own timeout.
+    // Remote images are downloaded here first so slow sources (AI generators)
+    // run on our own timeout.
     $download = preg_match('#^https?://#i', $source) ? imagekitDownload($source) : null;
     $local    = $download ?? $source;
 
@@ -79,26 +75,25 @@ function uploadToImageKit(string $source, string $folder, string $name): array
             throw new RuntimeException('Image file not found.');
         }
         $mime = (string)mime_content_type($local);
-        $ext  = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$mime] ?? '';
-        if ($ext === '') {
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
             throw new RuntimeException("Not a supported image type: $mime");
         }
+        $ext      = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$mime];
+        $slug     = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
+        $fileName = substr($slug, 0, 100) . '.' . $ext;
 
-        $slug     = rtrim(substr(trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-'), 0, 100), '-');
-        $fileName = ($slug !== '' ? $slug : 'image') . '.' . $ext;
-
-        $ch = curl_init('https://upload.imagekit.io/api/v1/files/upload');
+        $ch = curl_init(IMAGE_SERVER_UPLOAD_URL);
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_USERPWD        => $key . ':',
             CURLOPT_CONNECTTIMEOUT => 15,
             CURLOPT_TIMEOUT        => 120,
             CURLOPT_POSTFIELDS     => [
-                'file'              => new CURLFile($local, $mime, $fileName),
-                'fileName'          => $fileName,
-                'folder'            => '/' . trim($folder, '/'),
-                'useUniqueFileName' => 'true',
+                'action' => 'upload',
+                'key'    => IMAGE_SERVER_KEY,
+                'folder' => trim($folder, '/'),
+                'name'   => $slug !== '' ? $slug : 'image',
+                'file'   => new CURLFile($local, $mime, $fileName),
             ],
         ]);
         $body = curl_exec($ch);
@@ -110,20 +105,62 @@ function uploadToImageKit(string $source, string $folder, string $name): array
     }
 
     $data = json_decode((string)$body, true);
-    if ($code !== 200 || empty($data['fileId']) || empty($data['filePath'])) {
+    if ($code !== 200 || empty($data['success']) || empty($data['file_path'])) {
         $why = $data['message'] ?? ($err ?: substr((string)$body, 0, 200));
-        throw new RuntimeException("ImageKit upload failed (HTTP $code): $why");
+        throw new RuntimeException("Image server upload failed (HTTP $code): $why");
     }
 
-    // Built from IMAGEKIT_URL_ENDPOINT so cldImg() recognises the URL and resizes it
-    $path = '/' . ltrim($data['filePath'], '/');
     return [
-        'url'       => IMAGEKIT_URL_ENDPOINT . implode('/', array_map('rawurlencode', explode('/', $path))),
-        'file_id'   => (string)$data['fileId'],
-        'file_path' => $path,
+        'url'       => IMAGE_SERVER_PUBLIC_URL . implode('/', array_map('rawurlencode', explode('/', $data['url_path']))),
+        'file_id'   => (string)$data['file_id'],
+        'file_path' => (string)$data['file_path'],
         'width'     => (int)($data['width'] ?? 0),
         'height'    => (int)($data['height'] ?? 0),
     ];
+}
+
+/**
+ * True when the image server settings are in place.
+ */
+function imageServerConfigured(): bool
+{
+    return IMAGE_SERVER_KEY !== '' && IMAGE_SERVER_UPLOAD_URL !== '' && IMAGE_SERVER_PUBLIC_URL !== '';
+}
+
+/**
+ * Delete a file from the image server. The stored id is the file path.
+ */
+function deleteFromImageServer(string $url, string $fileId = ''): bool
+{
+    if (!imageServerConfigured()) return false;
+
+    $path = $fileId !== '' ? $fileId : (imageServerPathFromUrl($url) ?? '');
+    if ($path === '') return false;
+
+    $ch = curl_init(IMAGE_SERVER_UPLOAD_URL);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_TIMEOUT        => 30,
+        CURLOPT_POSTFIELDS     => ['action' => 'delete', 'key' => IMAGE_SERVER_KEY, 'file_path' => $path],
+    ]);
+    $body = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($code !== 200) error_log("[AHG image server] delete of $path returned HTTP $code: " . substr((string)$body, 0, 200));
+    return $code === 200;
+}
+
+/**
+ * The file path ('/pva/vehicles/2026/x.jpg') a stored image-server URL points at.
+ */
+function imageServerPathFromUrl(string $url): ?string
+{
+    $prefix = IMAGE_SERVER_PUBLIC_URL . '/';
+    if (strpos($url, $prefix) !== 0) return null;
+    return '/' . rawurldecode(explode('?', substr($url, strlen($prefix)), 2)[0]);
 }
 
 /**
@@ -201,6 +238,10 @@ function deleteStoredImage(?string $url, ?string $storedId = null): bool
     $url      = (string)$url;
     $storedId = (string)$storedId;
     if ($url === '') return false;
+
+    if (imageServerConfigured() && strpos($url, IMAGE_SERVER_PUBLIC_URL . '/') === 0) {
+        return deleteFromImageServer($url, $storedId);
+    }
 
     if (strpos($url, IMAGEKIT_URL_ENDPOINT . '/') === 0) {
         return deleteFromImageKit($url, $storedId);

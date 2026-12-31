@@ -270,6 +270,16 @@ define('CLOUDINARY_POP_FOLDER',     'pva/proof-of-payment');       // fallback o
 define('IMAGEKIT_URL_ENDPOINT', 'https://ik.imagekit.io/2f8m5mdk5');
 define('IMAGEKIT_VEHICLE_FOLDER', 'pva/vehicles/' . date('Y'));  // same layout as the Cloudinary copies
 
+// ── Image server (Contabo setup: this PC behind the Cloudflare tunnel) ──
+// NEW uploads (vehicles, events, testimonials, team, news, articles) go here
+// via imagekit_helper.php → uploadToImageServer(). Receiver: image_server/receiver.php.
+// Photos already on ImageKit keep their ImageKit URLs until they are moved.
+// The upload key lives in config.secrets.php (IMAGE_SERVER_KEY), never in git.
+define('IMAGE_SERVER_BASE',       $_secrets['IMAGE_SERVER_BASE'] ?? 'https://images.auctionhubgroup.co.za');
+define('IMAGE_SERVER_PUBLIC_URL', IMAGE_SERVER_BASE . '/ahg_images');
+define('IMAGE_SERVER_UPLOAD_URL', IMAGE_SERVER_BASE . '/ahg_images/receiver.php');
+define('IMAGE_SERVER_KEY',        $_secrets['IMAGE_SERVER_KEY'] ?? '');
+
 // ── AI Article Generator (Groq) ──────────────────────────────
 // Free LLM for automated SEO article drafts. Get a key at
 // https://console.groq.com → API Keys (free tier).

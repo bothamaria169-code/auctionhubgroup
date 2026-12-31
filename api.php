@@ -174,9 +174,11 @@ function deleteAuctionFully(int $auctionId): void {
     $stmt->execute([$auctionId]);
     $galleryFiles = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
-    $stmt = $pdo->prepare("SELECT image_url FROM auctions WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT image_url, cloudinary_public_id FROM auctions WHERE id = ?");
     $stmt->execute([$auctionId]);
-    $primaryImage = $stmt->fetchColumn();
+    $primaryRow     = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    $primaryImage   = $primaryRow['image_url'] ?? null;
+    $primaryCloudId = $primaryRow['cloudinary_public_id'] ?? '';
 
     $pdo->prepare("DELETE FROM bids            WHERE auction_id = ?")->execute([$auctionId]);
     $pdo->prepare("DELETE FROM auction_gallery WHERE auction_id = ?")->execute([$auctionId]);
@@ -186,6 +188,15 @@ function deleteAuctionFully(int $auctionId): void {
         if ($path && !preg_match('#^https?://#i', $path) && file_exists(__DIR__ . '/' . ltrim($path, '/'))) {
             @unlink(__DIR__ . '/' . ltrim($path, '/'));
         }
+    }
+
+    // Remote photos (image server, or legacy ImageKit/Cloudinary) were never removed before.
+    require_once __DIR__ . '/imagekit_helper.php';
+    foreach ($galleryFiles as $url) {
+        if ($url && preg_match('#^https?://#i', $url)) deleteStoredImage($url, '');
+    }
+    if ($primaryImage && preg_match('#^https?://#i', (string)$primaryImage)) {
+        deleteStoredImage((string)$primaryImage, (string)$primaryCloudId);
     }
 }
 
@@ -1471,7 +1482,7 @@ switch ($action) {
                 return ['success' => false, 'message' => 'File too large. Max 10 MB.'];
             }
             try {
-                $result = uploadToImageKit($file['tmp_name'], IMAGEKIT_VEHICLE_FOLDER, $publicId);
+                $result = uploadToImageServer($file['tmp_name'], IMAGEKIT_VEHICLE_FOLDER, $publicId);
                 return ['success' => true, 'url' => $result['url'], 'public_id' => $result['file_id']];
             } catch (\Exception $e) {
                 error_log('[AHG] ImageKit upload failed: ' . $e->getMessage());
@@ -2114,7 +2125,7 @@ switch ($action) {
             if (in_array($mime, $allowedTypes) && $bFile['size'] <= 10 * 1024 * 1024) {
                 require_once __DIR__ . '/imagekit_helper.php';
                 try {
-                    $up = uploadToImageKit($bFile['tmp_name'], 'pva/events', 'event-' . $slug);
+                    $up = uploadToImageServer($bFile['tmp_name'], 'pva/events', 'event-' . $slug);
                     // Stored as a 1920×1080 crop, like the Cloudinary banners were
                     $bannerImage = imagekitTransformUrl($up['url'], 'w-1920,h-1080');
                 } catch (Exception $e) {
@@ -2301,7 +2312,7 @@ switch ($action) {
         // Upload to ImageKit
         require_once __DIR__ . '/imagekit_helper.php';
         try {
-            $up = uploadToImageKit($file['tmp_name'], 'pva/testimonials', 'testimonial-' . $headline);
+            $up = uploadToImageServer($file['tmp_name'], 'pva/testimonials', 'testimonial-' . $headline);
             // Stored as an 800×600 crop, like the Cloudinary testimonials were
             $imageUrl = imagekitTransformUrl($up['url'], 'w-800,h-600');
             $publicId = $up['file_id'];
@@ -2383,7 +2394,7 @@ switch ($action) {
         // Upload new image
         require_once __DIR__ . '/imagekit_helper.php';
         try {
-            $up = uploadToImageKit($file['tmp_name'], 'pva/testimonials', 'testimonial-' . ($old['headline'] ?? $id));
+            $up = uploadToImageServer($file['tmp_name'], 'pva/testimonials', 'testimonial-' . ($old['headline'] ?? $id));
             $imageUrl = imagekitTransformUrl($up['url'], 'w-800,h-600');
             $publicId = $up['file_id'];
         } catch (Exception $e) {
@@ -2428,7 +2439,7 @@ switch ($action) {
 
             require_once __DIR__ . '/imagekit_helper.php';
             try {
-                $up = uploadToImageKit($file['tmp_name'], 'pva/team', 'team-' . $name);
+                $up = uploadToImageServer($file['tmp_name'], 'pva/team', 'team-' . $name);
                 // Stored as a face-centred 600×600 square, like the Cloudinary photos were
                 $photoUrl = imagekitTransformUrl($up['url'], 'w-600,h-600,fo-face');
                 $publicId = $up['file_id'];
@@ -2503,7 +2514,7 @@ switch ($action) {
         require_once __DIR__ . '/imagekit_helper.php';
         $photoUrl = ''; $publicId = '';
         try {
-            $up = uploadToImageKit($file['tmp_name'], 'pva/team', 'team-' . ($tm['name'] ?? $id));
+            $up = uploadToImageServer($file['tmp_name'], 'pva/team', 'team-' . ($tm['name'] ?? $id));
             $photoUrl = imagekitTransformUrl($up['url'], 'w-600,h-600,fo-face');
             $publicId = $up['file_id'];
         } catch (Exception $e) {
@@ -3048,7 +3059,7 @@ switch ($action) {
             $ext  = ['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif'][$type]??'jpg';
             require_once __DIR__ . '/imagekit_helper.php';
             try {
-                $up     = uploadToImageKit($file['tmp_name'], 'pva/news', 'news-' . $title);
+                $up     = uploadToImageServer($file['tmp_name'], 'pva/news', 'news-' . $title);
                 $imgUrl = $up['url'];
             } catch (Exception $e) {
                 error_log('[AHG] ImageKit news image upload failed: ' . $e->getMessage());
@@ -4040,7 +4051,7 @@ switch ($action) {
             foreach ($photos as $n => $file) {
                 $path = stockPhotoPath($id, $file);
                 if (!$path) continue;
-                $uploaded[] = uploadToImageKit($path, IMAGEKIT_VEHICLE_FOLDER, sprintf('lot-%d-%02d', $lotId, $n + 1));
+                $uploaded[] = uploadToImageServer($path, IMAGEKIT_VEHICLE_FOLDER, sprintf('lot-%d-%02d', $lotId, $n + 1));
             }
         } catch (RuntimeException $e) {
             $pdo->prepare("DELETE FROM auctions WHERE id = ?")->execute([$lotId]);

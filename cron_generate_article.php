@@ -24,7 +24,7 @@
  * ----------------------------------------------------------------------------
  */
 require_once __DIR__ . '/config.php';
-// Gives us uploadToImageKit() for storing featured images.
+// Gives us uploadToImageServer() for storing featured images.
 require_once __DIR__ . '/imagekit_helper.php';
 
 $isCli = (php_sapi_name() === 'cli');
@@ -233,9 +233,9 @@ function ahg_featured_image(string $title, string $slug, ?string $kw): ?string {
     }
 
     // 2) Persist on ImageKit (downloaded server-side). Fall back to the raw URL.
-    if (imagekitPrivateKey() !== '') {
+    if (imageServerConfigured()) {
         try {
-            $res = uploadToImageKit($imgUrl, 'pva/news/' . date('Y'), 'news-' . $slug);
+            $res = uploadToImageServer($imgUrl, 'pva/news/' . date('Y'), 'news-' . $slug);
             return $res['url'];
         } catch (\Throwable $e) {
             out('  (image) ImageKit store failed, using direct URL: ' . $e->getMessage());

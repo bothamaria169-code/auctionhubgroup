@@ -219,7 +219,7 @@ function aiSaveToLot(int $lotId, string $path, string $mode, string $tag): strin
     $st->execute([$lotId]);
     $lot = $st->fetch();
     if (!$lot) throw new RuntimeException('No lot with that ID.');
-    $up = uploadToImageKit($path, IMAGEKIT_VEHICLE_FOLDER, 'lot-' . $lotId . '-' . $tag . '-' . date('YmdHis'));
+    $up = uploadToImageServer($path, IMAGEKIT_VEHICLE_FOLDER, 'lot-' . $lotId . '-' . $tag . '-' . date('YmdHis'));
     $next = $pdo->prepare("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM auction_gallery WHERE auction_id = ?");
     $next->execute([$lotId]);
     $add = $pdo->prepare("INSERT INTO auction_gallery (auction_id, file_path, cloudinary_public_id, sort_order) VALUES (?,?,?,?)");
