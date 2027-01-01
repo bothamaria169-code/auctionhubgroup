@@ -6347,7 +6347,7 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
         <ol class="st-steps">
           <li>On Facebook (as the Page): <strong>Settings → Your Facebook information → Download your information</strong>.</li>
           <li>Pick <strong>Posts</strong> only, a date range, <strong>Format: JSON</strong>, <strong>Media quality: High</strong>. Facebook emails you when the ZIP is ready.</li>
-          <li>Small ZIP (under 100 MB): upload it here. Bigger: put it in the server folder <code>ahg_import/inbox</code> (one level above <code>public_html</code>) with cPanel File Manager, then pick it below.</li>
+          <li>Upload the ZIP here: it is sent in small parts, so big files work too (up to 2 GB). Or put it in the server folder <code>ahg_import/inbox</code> (one level above <code>public_html</code>) with cPanel File Manager, then pick it below.</li>
         </ol>
         <div id="stFbResult"></div>
         <form id="stFbForm" class="st-form">
@@ -6621,9 +6621,9 @@ document.getElementById('workerCreateForm').addEventListener('submit', async fun
             const bar = document.getElementById('stFbProgress');
             btn.disabled = true; bar.hidden = false; out.innerHTML = '';
             let file = null, offset = 0, added = 0, skipped = 0;
-            // Send a picked ZIP in 8 MB parts, so large Facebook exports are not refused by the server's upload limit
+            // Send a picked ZIP in 1 MB parts, so large Facebook exports are not refused by the server's upload limit
             const sendZip = async (zipFile) => {
-                const CHUNK = 8 * 1048576, total = Math.max(1, Math.ceil(zipFile.size / CHUNK));
+                const CHUNK = 1048576, total = Math.max(1, Math.ceil(zipFile.size / CHUNK));
                 const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
                 for (let i = 0; i < total; i++) {
                     const part = zipFile.slice(i * CHUNK, Math.min(zipFile.size, (i + 1) * CHUNK));

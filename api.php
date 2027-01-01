@@ -3811,7 +3811,7 @@ switch ($action) {
         $index = (int)($_POST['index'] ?? -1);
         $total = (int)($_POST['total'] ?? 0);
         $size  = (int)($_POST['size'] ?? 0);
-        $chunk = 8 * 1048576;
+        $chunk = 1048576;   // 1 MB parts: fits even a 2 MB upload_max_filesize (the live default)
         if (!preg_match('/^[a-f0-9]{16,64}$/', $id) || $index < 0 || $total < 1 || $index >= $total
             || $size < 1 || $size > 2147483648 || $total !== (int)ceil($size / $chunk)) {
             fail('The ZIP upload was interrupted. Choose the file again.');
